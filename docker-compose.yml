@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:17.12
+    container_name: propnexa-postgres
+    environment:
+      POSTGRES_USER: propnexa
+      POSTGRES_PASSWORD: propnexa_dev
+      POSTGRES_DB: propnexa
+    ports:
+      # Host 5432 is reserved on this workstation by an existing container.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - propnexa_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U propnexa -d propnexa"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  propnexa_pgdata:
