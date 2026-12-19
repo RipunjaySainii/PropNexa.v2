@@ -9,6 +9,12 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { ReferenceModule } from './modules/reference/reference.module';
+import { ProjectsModule } from './modules/projects/projects.module';
+import { FilesModule } from './modules/files/files.module';
+import { PartnersModule } from './modules/partners/partners.module';
+import { BuildersModule } from './modules/builders/builders.module';
+import { MandatesModule } from './modules/mandates/mandates.module';
+import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -25,6 +31,12 @@ import { MfaGuard } from './common/guards/mfa.guard';
     AuthModule,
     AdminModule,
     ReferenceModule,
+    ProjectsModule,
+    FilesModule,
+    PartnersModule,
+    BuildersModule,
+    MandatesModule,
+    InquiriesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

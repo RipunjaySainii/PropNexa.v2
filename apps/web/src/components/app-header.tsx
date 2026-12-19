@@ -3,21 +3,40 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ShieldCheck } from 'lucide-react';
+import { isAdminRole, isPartnerRole } from '@propnexa/shared';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-provider';
 import { Button } from './ui/button';
 
-const NAV_LINKS = [
+const PUBLIC_LINKS = [
   { href: '/', label: 'Home' },
-  { href: '/login', label: 'Login' },
-  { href: '/register', label: 'Register' },
-  { href: '/admin/mfa', label: 'Admin MFA' },
+  { href: '/projects', label: 'Projects' },
+  { href: '/how-it-works', label: 'How it works' },
+  { href: '/partner-with-us', label: 'For builders' },
 ];
 
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading, logout } = useAuth();
+
+  const roleLinks: Array<{ href: string; label: string }> = [];
+  if (user) {
+    if (isPartnerRole(user.role)) {
+      roleLinks.push(
+        { href: '/partner/projects', label: 'Partner projects' },
+        { href: '/partner/profile', label: 'Partner profile' },
+      );
+    } else if (user.role === 'BUILDER_USER') {
+      roleLinks.push(
+        { href: '/builder/projects', label: 'Builder projects' },
+        { href: '/builder/profile', label: 'Builder profile' },
+      );
+    } else if (isAdminRole(user.role)) {
+      roleLinks.push({ href: '/admin/partners', label: 'Admin queues' });
+    }
+  }
+  const navLinks = [...PUBLIC_LINKS, ...roleLinks];
 
   async function handleLogout() {
     await logout();
@@ -40,7 +59,7 @@ export function AppHeader() {
             </span>
           </Link>
           {isLoading ? (
-            <span className="text-xs text-white/60 lg:hidden">Checking session…</span>
+            <span className="text-xs text-white/60 lg:hidden">Checking session.</span>
           ) : user ? (
             <span className="flex items-center gap-1 text-xs text-emerald lg:hidden">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -50,11 +69,13 @@ export function AppHeader() {
         </div>
 
         <nav className="flex flex-wrap items-center gap-1">
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active =
               link.href === '/'
                 ? pathname === '/'
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
+                : pathname === link.href ||
+                  pathname.startsWith(`${link.href}/`) ||
+                  (link.href === '/admin/partners' && pathname.startsWith('/admin/'));
             return (
               <Link
                 key={link.href}
@@ -72,7 +93,7 @@ export function AppHeader() {
 
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           {isLoading ? (
-            <span className="text-xs tabular-nums text-white/60">Checking session…</span>
+            <span className="text-xs tabular-nums text-white/60">Checking session.</span>
           ) : user ? (
             <>
               <div className="flex flex-col items-start leading-tight lg:items-end">
@@ -95,12 +116,20 @@ export function AppHeader() {
               </Button>
             </>
           ) : (
-            <Link
-              href="/login"
-              className="rounded-md bg-emerald px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-emerald/90"
-            >
-              Sign in
-            </Link>
+            <>
+              <Link
+                href="/register"
+                className="rounded-md px-3 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                Register
+              </Link>
+              <Link
+                href="/login"
+                className="rounded-md bg-emerald px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-emerald/90"
+              >
+                Sign in
+              </Link>
+            </>
           )}
         </div>
       </div>

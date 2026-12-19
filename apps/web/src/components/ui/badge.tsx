@@ -10,6 +10,7 @@ const badgeVariants = cva(
         default: 'border-transparent bg-navy text-white',
         emerald: 'border-emerald/20 bg-emerald/10 text-emerald',
         amber: 'border-warning/20 bg-warning/10 text-warning',
+        danger: 'border-danger/20 bg-danger/10 text-danger',
         outline: 'border-border bg-white text-navy',
         slate: 'border-transparent bg-muted/10 text-muted',
       },

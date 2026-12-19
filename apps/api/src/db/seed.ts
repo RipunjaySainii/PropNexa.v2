@@ -1,9 +1,11 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import argon2 from 'argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import { mulBps } from '@propnexa/shared';
-import { loadEnv } from '../config/env';
+import { findRepoRoot, loadEnv } from '../config/env';
 import { encryptField } from '../common/crypto/aes-gcm';
 import {
   hashBuyerPhone,
@@ -25,8 +27,10 @@ import {
   leadStatusHistory,
   otpChallenges,
   partnerProfiles,
-  propertyCategories,
+  projectMedia,
   projects,
+  projectUnits,
+  propertyCategories,
   users,
 } from './schema';
 import {
@@ -409,6 +413,98 @@ export async function seedDatabase(
         approvedAt: isLive ? daysAgo(20) : null,
       });
     }
+
+    // -------------------------------------------------------------------------
+    // Seed public units and approved public media for the 4 LIVE projects.
+    // Tiny valid PNG bytes are written to LOCAL_UPLOAD_DIR so local previews
+    // never point at missing files.
+    // -------------------------------------------------------------------------
+    const uploadRoot = path.resolve(findRepoRoot(), env.LOCAL_UPLOAD_DIR);
+    const tinyPng = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const ensureSeedFile = async (key: string): Promise<void> => {
+      const target = path.resolve(uploadRoot, ...key.split('/'));
+      if (!target.startsWith(`${uploadRoot}${path.sep}`)) {
+        throw new Error(`Refusing unsafe seed path: ${key}`);
+      }
+      try {
+        await fs.access(target);
+      } catch {
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.writeFile(target, tinyPng);
+      }
+    };
+
+    const liveProjectSeedMedia: Array<{
+      projectKey: keyof typeof SEED_IDS.projects;
+      projectId: string;
+      slug: string;
+    }> = [
+      {
+        projectKey: 'gurugramResidential',
+        projectId: SEED_IDS.projects.gurugramResidential,
+        slug: 'gurugram-residential',
+      },
+      {
+        projectKey: 'noidaCommercial',
+        projectId: SEED_IDS.projects.noidaCommercial,
+        slug: 'noida-commercial',
+      },
+      {
+        projectKey: 'dholeraPlots',
+        projectId: SEED_IDS.projects.dholeraPlots,
+        slug: 'dholera-plots',
+      },
+      {
+        projectKey: 'ahmedabadVillas',
+        projectId: SEED_IDS.projects.ahmedabadVillas,
+        slug: 'ahmedabad-villas',
+      },
+    ];
+    const unitSpecs = [
+      { label: '2 BHK', area: '950.00', price: 7_500_000_00n, total: 40, available: 18 },
+      { label: '3 BHK', area: '1350.00', price: 1_15_00_000_00n, total: 24, available: 9 },
+    ];
+
+    for (let index = 0; index < liveProjectSeedMedia.length; index += 1) {
+      const project = liveProjectSeedMedia[index];
+      const mediaKey = `seed/projects/${project.slug}.png`;
+      await ensureSeedFile(mediaKey);
+      const mediaId = `31000000-0000-4000-8000-00000000000${index + 1}`;
+      if (!(await hasRow(db, projectMedia, projectMedia.id, mediaId))) {
+        await db.insert(projectMedia).values({
+          id: mediaId,
+          projectId: project.projectId,
+          mediaType: 'IMAGE',
+          title: 'Project preview',
+          storageKey: mediaKey,
+          isPublic: true,
+          isApproved: true,
+          sortOrder: 0,
+        });
+      }
+
+      for (let unitIndex = 0; unitIndex < unitSpecs.length; unitIndex += 1) {
+        const unit = unitSpecs[unitIndex];
+        const unitId = `32000000-0000-4000-8000-${String(index * 10 + unitIndex + 1).padStart(12, '0')}`;
+        if (!(await hasRow(db, projectUnits, projectUnits.id, unitId))) {
+          await db.insert(projectUnits).values({
+            id: unitId,
+            projectId: project.projectId,
+            unitLabel: unit.label,
+            carpetAreaSqft: unit.area,
+            superAreaSqft: unit.area,
+            basePricePaise: unit.price,
+            totalUnits: unit.total,
+            availableUnits: unit.available,
+            availabilityStatus: 'AVAILABLE',
+          });
+        }
+      }
+    }
+    await ensureSeedFile('seed/rera/ahmedabad-villas-qr.png');
 
     // -------------------------------------------------------------------------
     // Active DIRECT + PLATFORM mandates on the 4 LIVE projects
