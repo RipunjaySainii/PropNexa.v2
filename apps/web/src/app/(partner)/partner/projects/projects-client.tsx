@@ -321,6 +321,19 @@ export function PartnerProjectsClient() {
                             </p>
                           ) : null}
                         </div>
+
+                        <div className="mt-3">
+                          <Link
+                            href={`/partner/leads?projectId=${project.id}&route=${mandate.route}`}
+                            className={buttonVariants({
+                              variant: 'accent',
+                              size: 'sm',
+                              className: 'w-full sm:w-auto',
+                            })}
+                          >
+                            Register buyer lead via {mandate.route}
+                          </Link>
+                        </div>
                       </div>
                     ))
                   )}

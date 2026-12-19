@@ -13,7 +13,8 @@
     "db:reset": "tsx src/db/reset-db.ts",
     "db:reset:test": "tsx src/db/reset-db.ts --database propnexa_test",
     "db:seed": "tsx src/db/seed.ts",
-    "db:seed:test": "tsx src/db/seed.ts --database propnexa_test"
+    "db:seed:test": "tsx src/db/seed.ts --database propnexa_test",
+    "leads:expire": "nest build && node dist/jobs/expire-leads.js"
   },
   "dependencies": {
     "@nestjs/common": "12.7.3",

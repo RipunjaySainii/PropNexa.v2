@@ -1,10 +1,10 @@
-import type { AuthOtpPurpose } from '@propnexa/shared';
+import type { OtpPurpose } from '@propnexa/shared';
 
 export const OTP_SENDER = Symbol('OTP_SENDER');
 
 export interface OtpMessage {
   phoneE164: string;
-  purpose: AuthOtpPurpose;
+  purpose: OtpPurpose;
   code: string;
   expiresAt: Date;
 }

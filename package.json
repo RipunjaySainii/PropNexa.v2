@@ -14,6 +14,7 @@
     "db:reset": "pnpm --filter @propnexa/api db:reset",
     "db:reset:test": "pnpm --filter @propnexa/api db:reset:test",
     "db:seed": "pnpm --filter @propnexa/api db:seed",
-    "db:seed:test": "pnpm --filter @propnexa/api db:seed:test"
+    "db:seed:test": "pnpm --filter @propnexa/api db:seed:test",
+    "leads:expire": "pnpm --filter @propnexa/api leads:expire"
   }
 }

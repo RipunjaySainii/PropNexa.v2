@@ -36,10 +36,14 @@ export function PortalTabs({
 
 export const PARTNER_TABS = [
   { href: '/partner/projects', label: 'Project terms' },
+  { href: '/partner/leads', label: 'Leads' },
+  { href: '/partner/support', label: 'Support & disputes' },
   { href: '/partner/profile', label: 'Profile & KYC' },
 ];
 
 export const BUILDER_TABS = [
+  { href: '/builder/dashboard', label: 'Dashboard' },
+  { href: '/builder/leads', label: 'Leads' },
   { href: '/builder/projects', label: 'Projects' },
   { href: '/builder/profile', label: 'Company profile' },
 ];
@@ -49,5 +53,7 @@ export const ADMIN_TABS = [
   { href: '/admin/builders', label: 'Builders' },
   { href: '/admin/projects', label: 'Projects' },
   { href: '/admin/mandates', label: 'Mandates' },
+  { href: '/admin/leads', label: 'Leads' },
+  { href: '/admin/disputes', label: 'Disputes' },
   { href: '/admin/compliance', label: 'Compliance' },
 ];

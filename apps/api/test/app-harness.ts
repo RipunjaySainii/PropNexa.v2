@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { AuthOtpPurpose } from '@propnexa/shared';
+import type { OtpPurpose } from '@propnexa/shared';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { OTP_SENDER, type OtpMessage, type OtpSender } from '../src/adapters/otp/otp-sender';
@@ -13,7 +13,7 @@ export class CapturingOtpSender implements OtpSender {
     this.messages.push(message);
   }
 
-  latestCode(phoneE164: string, purpose: AuthOtpPurpose): string {
+  latestCode(phoneE164: string, purpose: OtpPurpose): string {
     const match = [...this.messages]
       .reverse()
       .find((message) => message.phoneE164 === phoneE164 && message.purpose === purpose);

@@ -15,6 +15,9 @@ import { PartnersModule } from './modules/partners/partners.module';
 import { BuildersModule } from './modules/builders/builders.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { LeadsModule } from './modules/leads/leads.module';
+import { DisputesModule } from './modules/disputes/disputes.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -37,6 +40,9 @@ import { MfaGuard } from './common/guards/mfa.guard';
     BuildersModule,
     MandatesModule,
     InquiriesModule,
+    NotificationsModule,
+    LeadsModule,
+    DisputesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

@@ -1,7 +1,32 @@
 import { Badge, type BadgeProps } from './ui/badge';
 
-const EMERALD = new Set(['APPROVED', 'LIVE', 'CONVERTED', 'AVAILABLE', 'VERIFIED', 'ACTIVE']);
-const AMBER = new Set(['PENDING_REVIEW', 'NEEDS_REUPLOAD', 'LIMITED', 'NEW', 'CONTACTED']);
+const EMERALD = new Set([
+  'APPROVED',
+  'LIVE',
+  'CONVERTED',
+  'AVAILABLE',
+  'VERIFIED',
+  'ACTIVE',
+  'ACCEPTED',
+  'SITE_VISIT',
+  'NEGOTIATION',
+  'BOOKED',
+  'RESOLVED',
+  'RESOLVED_UPHELD',
+]);
+const AMBER = new Set([
+  'PENDING_REVIEW',
+  'NEEDS_REUPLOAD',
+  'LIMITED',
+  'NEW',
+  'CONTACTED',
+  'SUBMITTED',
+  'DISPUTED',
+  'OPEN',
+  'UNDER_REVIEW',
+  'IN_PROGRESS',
+  'RESOLVED_OVERTURNED',
+]);
 const DANGER = new Set(['REJECTED', 'SUSPENDED', 'EXPIRED', 'SOLD_OUT', 'CANCELLED']);
 const SLATE = new Set(['DRAFT', 'NOT_SUBMITTED', 'ARCHIVED', 'CLOSED', 'PAUSED']);
 
