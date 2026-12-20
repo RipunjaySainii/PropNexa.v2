@@ -3,10 +3,12 @@ packages:
   - packages/*
 
 allowBuilds:
-  '@scarf/scarf': set this to true or false
-  '@swc/core': set this to true or false
-  argon2: set this to true or false
-  esbuild: set this to true or false
+  '@scarf/scarf': false
+  '@swc/core': true
+  '@tailwindcss/oxide': true
+  argon2: true
+  esbuild: true
+  sharp: true
 
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.7.3'

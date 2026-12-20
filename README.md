@@ -304,6 +304,9 @@ regularly. If `pg_dump`/`pg_restore` are installed on the host, you can use them
 
 ## Production & security operations notes
 
+- **Deployment:** See `docs/DEPLOYMENT.md` for the production Compose stack
+  (`docker-compose.prod.yml`), Caddy TLS reverse proxy, API/web Docker images, and encrypted S3
+  database backups.
 - **Secrets:** Use a secrets manager or platform-injected env vars. Never ship the `.env.example`
   values. Rotate JWT secrets and encryption/pepper keys with a documented migration plan.
 - **TLS & cookies:** Terminate TLS in front of the web app and API. Keep the refresh cookie
