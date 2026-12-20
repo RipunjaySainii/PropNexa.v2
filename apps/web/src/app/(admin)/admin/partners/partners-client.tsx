@@ -210,7 +210,7 @@ export function AdminPartnersClient() {
                     <StatusBadge status={row.kycStatus} />
                     <Badge variant="outline">{humanizeEnum(row.partnerKind)}</Badge>
                   </div>
-                  <CardDescription className="mt-1">
+                  <CardDescription className="mt-1 tabular-nums">
                     {row.phoneE164}
                     {row.email ? ` · ${row.email}` : ''} · Role {row.role.replaceAll('_', ' ')}
                   </CardDescription>

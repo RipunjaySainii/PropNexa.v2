@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/components/auth-provider';
 import { Alert } from '@/components/ui/alert';
@@ -293,27 +294,21 @@ export function PartnerProfileClient() {
   }
 
   if (loading && !profile) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading partner profile…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading partner profile…" />;
   }
 
   if (error && !profile) {
-    return (
-      <div className="space-y-4">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <PortalErrorState
+        error={new Error('Your partner profile could not be loaded. Refresh the page to try again.')}
+        onRetry={reload}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -323,7 +318,7 @@ export function PartnerProfileClient() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <CardTitle>{profile.fullName}</CardTitle>
-              <CardDescription>
+              <CardDescription className="tabular-nums">
                 {profile.phoneE164}
                 {profile.email ? ` · ${profile.email}` : ''} · {profile.partnerKind.replaceAll('_', ' ')}
               </CardDescription>

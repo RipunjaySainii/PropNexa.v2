@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -36,27 +37,25 @@ export function PartnerDashboardClient() {
     usePortalData<PartnerDashboardResponse>('/partner/dashboard');
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading partner dashboard metrics…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading partner dashboard metrics…" />;
   }
 
   if (error && !data) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalEmptyState
+        title="Dashboard data is unavailable"
+        description="No dashboard metrics were returned for your account. Reload to try again."
+      >
+        <Button type="button" variant="outline" onClick={reload}>
+          Reload dashboard
+        </Button>
+      </PortalEmptyState>
+    );
+  }
 
   const { kpis, tier, ledgerSummary, kycStatus } = data;
   const progressWidth = `${Math.min(100, Math.max(0, tier.progressPercent))}%`;

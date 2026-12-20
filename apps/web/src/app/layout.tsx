@@ -11,13 +11,41 @@ const inter = Inter({
   display: 'swap',
 });
 
+function resolveSiteUrl(): URL {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed;
+  } catch {
+    // fall through to local default
+  }
+  return new URL('http://localhost:3000');
+}
+
+const SITE_DESCRIPTION =
+  'PropNexa is a real estate partner marketplace connecting verified freelancers, dealers and builders with state-aware RERA disclosure and transparent, mandate-backed commission terms.';
+
 export const metadata: Metadata = {
+  metadataBase: resolveSiteUrl(),
+  applicationName: 'PropNexa',
   title: {
     default: 'PropNexa — Your Network. Your Clients. Your Commission.',
     template: '%s · PropNexa',
   },
-  description:
-    'PropNexa is a real estate partner marketplace connecting verified freelancers, dealers and builders with state-aware RERA disclosure and transparent, mandate-backed commission terms.',
+  description: SITE_DESCRIPTION,
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: 'website',
+    siteName: 'PropNexa',
+    title: 'PropNexa — Your Network. Your Clients. Your Commission.',
+    description: SITE_DESCRIPTION,
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'PropNexa — Your Network. Your Clients. Your Commission.',
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default function RootLayout({

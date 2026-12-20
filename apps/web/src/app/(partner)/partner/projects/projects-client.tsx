@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Lock, MapPin, ShieldCheck } from 'lucide-react';
-import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -86,13 +86,7 @@ export function PartnerProjectsClient() {
     usePortalData<PartnerProjectsResponse>('/partner/projects');
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading live projects and mandate terms…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading live projects and mandate terms…" />;
   }
 
   if (error instanceof ApiError && error.code === 'PARTNER_KYC_REQUIRED') {
@@ -117,17 +111,21 @@ export function PartnerProjectsClient() {
   }
 
   if (error && !data) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalEmptyState
+        title="Project terms are unavailable"
+        description="No live project response was returned for your account. Reload to try again."
+      >
+        <Button type="button" variant="outline" onClick={reload}>
+          Reload projects
+        </Button>
+      </PortalEmptyState>
+    );
+  }
 
   return (
     <div className="space-y-6">

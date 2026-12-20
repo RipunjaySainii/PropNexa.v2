@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Download, FileWarning, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,27 +60,25 @@ export function AdminComplianceClient() {
   }
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading expiring compliance records…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading expiring compliance records…" />;
   }
 
   if (error && !data) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalEmptyState
+        title="Compliance records are unavailable"
+        description="No expiring-compliance response was returned. Reload to try again."
+      >
+        <Button type="button" variant="outline" onClick={reload}>
+          Reload records
+        </Button>
+      </PortalEmptyState>
+    );
+  }
 
   return (
     <div className="space-y-6">

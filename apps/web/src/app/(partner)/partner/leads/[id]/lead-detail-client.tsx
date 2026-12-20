@@ -10,7 +10,7 @@ import {
   Lock,
   ShieldCheck,
 } from 'lucide-react';
-import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -50,32 +50,30 @@ export function PartnerLeadDetailClient({ leadId }: { leadId: string }) {
   );
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading lead snapshot and timeline…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading lead snapshot and timeline…" />;
   }
 
   if (error && !data) {
     return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={reload}>
-            Retry
-          </Button>
-          <Link href="/partner/leads" className={buttonVariants({ variant: 'ghost' })}>
-            Back to leads
-          </Link>
-        </div>
-      </div>
+      <PortalErrorState error={error} onRetry={reload}>
+        <Link href="/partner/leads" className={buttonVariants({ variant: 'ghost' })}>
+          Back to leads
+        </Link>
+      </PortalErrorState>
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalErrorState
+        error={new Error('This lead could not be loaded. It may have been removed or you may not have access.')}
+      >
+        <Link href="/partner/leads" className={buttonVariants({ variant: 'ghost' })}>
+          Back to leads
+        </Link>
+      </PortalErrorState>
+    );
+  }
   const lead = data;
   const terms = lead.commercialTerms;
   const consent = lead.consent;

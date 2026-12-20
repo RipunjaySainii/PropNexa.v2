@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: 'Live projects',
   description:
     'Browse live residential, commercial, plotted and villa projects listed by verified builders on PropNexa.',
+  alternates: { canonical: '/projects' },
 };
 
 const BUDGET_OPTIONS = [

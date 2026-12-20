@@ -457,7 +457,7 @@ export function AdminProjectsClient() {
                         key={mandate.id}
                         className="rounded-lg border border-border bg-background/40 px-3 py-2 text-[11px]"
                       >
-                        <span className="font-semibold text-navy">
+                        <span className="font-semibold text-navy tabular-nums">
                           {mandate.route} v{mandate.versionNumber}
                         </span>{' '}
                         <Badge variant={mandate.isActive ? 'emerald' : 'slate'}>

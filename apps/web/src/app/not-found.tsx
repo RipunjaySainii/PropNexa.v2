@@ -11,8 +11,8 @@ export default function NotFound() {
         Page not found
       </h1>
       <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-        The page you requested does not exist in this Milestone 1 shell. Public project
-        discovery and role dashboards are added in later milestones.
+        The page you requested does not exist or may have moved. Browse the live project catalog or
+        return to the PropNexa home page to continue.
       </p>
       <Link href="/" className={buttonVariants({ variant: 'default' })}>
         Back to home

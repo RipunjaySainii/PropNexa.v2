@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -23,6 +24,15 @@ import { fetchPublicApi } from '@/lib/public-api';
 import { fetchReference } from '@/lib/reference';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: {
+    absolute: 'PropNexa — Your Network. Your Clients. Your Commission.',
+  },
+  description:
+    'Discover live residential, commercial and plotted projects on PropNexa. Verified partners, state-aware RERA disclosure and transparent, mandate-backed commission terms.',
+  alternates: { canonical: '/' },
+};
 
 const BENEFITS = [
   {
@@ -256,9 +266,14 @@ export default async function HomePage() {
                 {featuredList.length > 0 ? 'Featured verified projects' : 'Live verified projects'}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {totalLive !== undefined
-                  ? `${totalLive} live ${totalLive === 1 ? 'project' : 'projects'} currently published on PropNexa.`
-                  : 'Approved projects currently published on PropNexa.'}
+                {totalLive !== undefined ? (
+                  <>
+                    <span className="tabular-nums">{totalLive}</span> live{' '}
+                    {totalLive === 1 ? 'project' : 'projects'} currently published on PropNexa.
+                  </>
+                ) : (
+                  'Approved projects currently published on PropNexa.'
+                )}
               </p>
             </div>
             <Link

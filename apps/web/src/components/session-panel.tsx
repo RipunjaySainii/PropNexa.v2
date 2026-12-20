@@ -70,7 +70,7 @@ export function SessionPanel() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <CardTitle>{user.fullName}</CardTitle>
-            <CardDescription>{user.email ?? user.phoneE164}</CardDescription>
+            <CardDescription className="tabular-nums">{user.email ?? user.phoneE164}</CardDescription>
           </div>
           <Badge variant={user.mfaVerified ? 'emerald' : 'amber'}>
             <ShieldCheck className="mr-1 h-3.5 w-3.5" />

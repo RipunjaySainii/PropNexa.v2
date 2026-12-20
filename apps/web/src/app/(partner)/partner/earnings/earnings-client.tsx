@@ -16,6 +16,7 @@ import {
   type LedgerEntryType,
 } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -94,27 +95,25 @@ export function PartnerEarningsClient() {
   }
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading your commission ledger…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading your commission ledger…" />;
   }
 
   if (error && !data) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalEmptyState
+        title="Commission ledger is unavailable"
+        description="No ledger response was returned for your account. Reload to try again."
+      >
+        <Button type="button" variant="outline" onClick={reload}>
+          Reload ledger
+        </Button>
+      </PortalEmptyState>
+    );
+  }
 
   const { summary, data: entries, meta } = data;
 

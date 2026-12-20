@@ -522,7 +522,7 @@ function AdminLeadDetailDrawer({
         <div className="flex items-start justify-between gap-3 border-b border-border bg-white px-4 py-4 sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-navy">
+              <h2 className="text-base font-semibold text-navy tabular-nums">
                 {lead ? `Lead ${lead.leadCode}` : 'Lead detail'}
               </h2>
               {lead ? <StatusBadge status={lead.status} /> : null}

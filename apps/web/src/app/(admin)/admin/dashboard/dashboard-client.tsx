@@ -13,6 +13,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
@@ -36,27 +37,25 @@ export function AdminDashboardClient() {
     usePortalData<AdminDashboardResponse>('/admin/dashboard');
 
   if (loading && !data) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading operations dashboard…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading operations dashboard…" />;
   }
 
   if (error && !data) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <PortalEmptyState
+        title="Operations metrics are unavailable"
+        description="No dashboard response was returned. Reload to try again."
+      >
+        <Button type="button" variant="outline" onClick={reload}>
+          Reload dashboard
+        </Button>
+      </PortalEmptyState>
+    );
+  }
 
   const { counts, pendingBookings, meta } = data;
 

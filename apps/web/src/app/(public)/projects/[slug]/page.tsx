@@ -37,10 +37,21 @@ export async function generateMetadata({
   const project = await fetchPublicApi<PublicProjectDetailDto>(
     `/public/projects/${encodeURIComponent(slug)}`,
   );
-  if (!project) return { title: 'Project not found' };
+  if (!project) {
+    return { title: 'Project not found', robots: { index: false, follow: false } };
+  }
+  const description = `${project.title} by ${project.builderBrandName} in ${project.locality}, ${project.city}, ${project.state}. ${project.description.slice(0, 160)}`;
+  const canonical = `/projects/${encodeURIComponent(slug)}`;
   return {
     title: project.title,
-    description: `${project.title} by ${project.builderBrandName} in ${project.locality}, ${project.city}, ${project.state}. ${project.description.slice(0, 160)}`,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: 'website',
+      title: project.title,
+      description,
+      url: canonical,
+    },
   };
 }
 

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, Save } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -127,27 +128,21 @@ export function BuilderProfileClient() {
   }
 
   if (loading && !profile) {
-    return (
-      <Card aria-busy="true">
-        <CardContent className="py-10 text-center text-sm text-muted-foreground">
-          Loading builder profile…
-        </CardContent>
-      </Card>
-    );
+    return <PortalLoadingState message="Loading builder profile…" />;
   }
 
   if (error && !profile) {
-    return (
-      <div className="space-y-3">
-        <ApiErrorAlert error={error} />
-        <Button type="button" variant="outline" onClick={reload}>
-          Retry
-        </Button>
-      </div>
-    );
+    return <PortalErrorState error={error} onRetry={reload} />;
   }
 
-  if (!profile) return null;
+  if (!profile) {
+    return (
+      <PortalErrorState
+        error={new Error('Your builder profile could not be loaded. Refresh the page to try again.')}
+        onRetry={reload}
+      />
+    );
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1.15fr_1fr] lg:items-start">
