@@ -43,6 +43,22 @@ export function paiseFromRupeeInput(input: string): string | null {
   return `${clean}00`;
 }
 
+/**
+ * Parses a signed rupee input (integer or up to two decimals) into a signed
+ * BIGINT paise string using string arithmetic only - never JS floats.
+ */
+export function signedPaiseFromRupeeInput(input: string): string | null {
+  const clean = input.trim().replace(/,/g, '');
+  const match = /^(-)?(\d+)(?:\.(\d{1,2}))?$/.exec(clean);
+  if (!match) return null;
+  const negative = match[1] === '-';
+  const whole = BigInt(match[2]);
+  const fraction = BigInt((match[3] ?? '').padEnd(2, '0') || '0');
+  const paise = whole * 100n + fraction;
+  if (paise === 0n) return '0';
+  return `${negative ? '-' : ''}${paise.toString()}`;
+}
+
 export function rupeeInputFromPaise(paise: string | null | undefined): string {
   if (!paise) return '';
   try {

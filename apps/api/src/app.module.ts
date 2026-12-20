@@ -18,6 +18,8 @@ import { InquiriesModule } from './modules/inquiries/inquiries.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -43,6 +45,8 @@ import { MfaGuard } from './common/guards/mfa.guard';
     NotificationsModule,
     LeadsModule,
     DisputesModule,
+    BookingsModule,
+    LedgerModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

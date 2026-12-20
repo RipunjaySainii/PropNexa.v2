@@ -2,6 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import {
   mulBps,
+  nextTierProgress,
+  resolvePartnerTier,
+  TIER_PLATFORM_RETENTION_BPS,
   type PartnerProfilePatchInput,
   type PartnerKycSubmitInput,
 } from '@propnexa/shared';
@@ -15,6 +18,8 @@ import {
   cities,
   commissionMandates,
   complianceDocuments,
+  leads,
+  partnerCommissionSummaryView,
   partnerProfiles,
   partnerTiersConfig,
   projects,
@@ -81,6 +86,114 @@ export class PartnersService {
       tier: tier?.tierCode ?? 'STANDARD',
       retentionBps: tier?.platformRetentionBps ?? 1000,
       rollingVerifiedBookings,
+    };
+  }
+
+  async getDashboard(userId: string) {
+    const [profile] = await this.db
+      .select({
+        kycStatus: partnerProfiles.kycStatus,
+        currentTierCache: partnerProfiles.currentTierCache,
+      })
+      .from(partnerProfiles)
+      .where(eq(partnerProfiles.userId, userId))
+      .limit(1);
+    if (!profile) throw new AppError('NOT_FOUND', 'Partner profile not found.');
+
+    const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+
+    const [leadStatusRows, bookingRows, rollingRows, summaryRows] = await Promise.all([
+      this.db
+        .select({ status: leads.status, count: sql<number>`count(*)::int` })
+        .from(leads)
+        .where(eq(leads.partnerUserId, userId))
+        .groupBy(leads.status),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(bookings)
+        .where(eq(bookings.partnerUserId, userId)),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.partnerUserId, userId),
+            eq(bookings.status, 'VERIFIED'),
+            gte(bookings.verifiedAt, cutoff),
+          ),
+        ),
+      this.db
+        .select()
+        .from(partnerCommissionSummaryView)
+        .where(eq(partnerCommissionSummaryView.partnerUserId, userId))
+        .limit(1),
+    ]);
+
+    const countByStatus = new Map(
+      leadStatusRows.map((row) => [row.status, Number(row.count ?? 0)]),
+    );
+    const submittedLeads = countByStatus.get('SUBMITTED') ?? 0;
+    const acceptedLeads = countByStatus.get('ACCEPTED') ?? 0;
+    const siteVisitLeads = countByStatus.get('SITE_VISIT') ?? 0;
+    const negotiationLeads = countByStatus.get('NEGOTIATION') ?? 0;
+    const bookedLeads = countByStatus.get('BOOKED') ?? 0;
+    const totalLeads = leadStatusRows.reduce((sum, row) => sum + Number(row.count ?? 0), 0);
+    const activeLeads =
+      submittedLeads + acceptedLeads + siteVisitLeads + negotiationLeads + bookedLeads;
+
+    const rollingVerifiedBookings = Number(rollingRows[0]?.count ?? 0);
+    const tierProgress = nextTierProgress(rollingVerifiedBookings);
+    const currentTier = resolvePartnerTier(rollingVerifiedBookings);
+    const progressPercent =
+      tierProgress.nextTierThreshold === null
+        ? 100
+        : Math.min(
+            100,
+            Math.round((rollingVerifiedBookings / tierProgress.nextTierThreshold) * 100),
+          );
+
+    const summary = summaryRows[0];
+    const ledgerSummary = {
+      partnerUserId: userId,
+      estimatedRawPaise: summary?.estimatedRawPaise ?? '0',
+      underVerificationPaise: summary?.underVerificationPaise ?? '0',
+      approvedPaise: summary?.approvedPaise ?? '0',
+      receivedFromBuilderPaise: summary?.receivedFromBuilderPaise ?? '0',
+      adjustmentsReversalsPaise: summary?.adjustmentsReversalsPaise ?? '0',
+      taxDeductionsPaise: summary?.taxDeductionsPaise ?? '0',
+      paidOutPaise: summary?.paidOutPaise ?? '0',
+      netOpenBalancePaise: summary?.netOpenBalancePaise ?? '0',
+    };
+
+    return {
+      kpis: {
+        activeLeads,
+        submittedLeads,
+        acceptedLeads,
+        siteVisitLeads,
+        negotiationLeads,
+        bookedLeads,
+        totalLeads,
+        totalBookings: Number(bookingRows[0]?.count ?? 0),
+        rollingVerifiedBookings,
+      },
+      tier: {
+        currentTier,
+        currentRetentionBps: TIER_PLATFORM_RETENTION_BPS[currentTier],
+        cachedTier: profile.currentTierCache,
+        nextTier: tierProgress.nextTier,
+        nextTierRetentionBps:
+          tierProgress.nextTier === null
+            ? null
+            : TIER_PLATFORM_RETENTION_BPS[tierProgress.nextTier],
+        bookingsToNextTier: tierProgress.bookingsToNextTier,
+        nextTierThreshold: tierProgress.nextTierThreshold,
+        windowDays: tierProgress.windowDays,
+        rollingVerifiedBookings,
+        progressPercent,
+      },
+      ledgerSummary,
+      kycStatus: profile.kycStatus,
     };
   }
 

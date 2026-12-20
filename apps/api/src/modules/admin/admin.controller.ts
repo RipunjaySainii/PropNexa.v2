@@ -1,12 +1,15 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { z } from 'zod';
 import {
+  ADMIN_ROLES,
+  auditLogListQuerySchema,
   builderReviewSchema,
   mediaReviewSchema,
   partnerReviewSchema,
   projectReviewSchema,
   VERIFICATION_STATUSES,
   PROJECT_APPROVAL_STATUSES,
+  type AuditLogListQueryInput,
   type BuilderReviewInput,
   type MediaReviewInput,
   type PartnerReviewInput,
@@ -179,5 +182,18 @@ export class AdminController {
   @Get('compliance/expiring')
   expiringCompliance() {
     return this.adminService.getExpiringCompliance();
+  }
+
+  @Get('dashboard')
+  dashboard() {
+    return this.adminService.getDashboard();
+  }
+
+  @Get('audit-logs')
+  listAuditLogs(
+    @Query(new ZodValidationPipe(auditLogListQuerySchema))
+    query: AuditLogListQueryInput,
+  ) {
+    return this.adminService.listAuditLogs(query);
   }
 }

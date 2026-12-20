@@ -123,3 +123,96 @@ export function isPartnerRole(role: string): role is (typeof PARTNER_ROLES)[numb
 export function isAdminRole(role: string): role is (typeof ADMIN_ROLES)[number] {
   return (ADMIN_ROLES as readonly string[]).includes(role);
 }
+
+export const BOOKING_STATUSES = ['SUBMITTED', 'VERIFIED', 'CANCELLED'] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const PARTNER_TIER_CODES = ['STANDARD', 'GOLD', 'PLATINUM'] as const;
+export type PartnerTierCode = (typeof PARTNER_TIER_CODES)[number];
+
+export const TIER_MIN_VERIFIED_BOOKINGS: Record<PartnerTierCode, number> = {
+  STANDARD: 0,
+  GOLD: 3,
+  PLATINUM: 10,
+};
+
+export const TIER_PLATFORM_RETENTION_BPS: Record<PartnerTierCode, number> = {
+  STANDARD: 1000,
+  GOLD: 750,
+  PLATINUM: 500,
+};
+
+export const LEDGER_ENTRY_TYPES = [
+  'ESTIMATED',
+  'UNDER_VERIFICATION',
+  'APPROVED',
+  'RECEIVED_FROM_BUILDER',
+  'PAID_TO_PARTNER',
+  'TDS_DEDUCTION',
+  'GST_COMPONENT',
+  'ADJUSTMENT',
+  'CANCELLATION',
+  'REVERSAL',
+] as const;
+export type LedgerEntryType = (typeof LEDGER_ENTRY_TYPES)[number];
+
+export const MANUAL_LEDGER_ENTRY_TYPES = [
+  'RECEIVED_FROM_BUILDER',
+  'TDS_DEDUCTION',
+  'GST_COMPONENT',
+  'PAID_TO_PARTNER',
+  'ADJUSTMENT',
+] as const;
+export type ManualLedgerEntryType = (typeof MANUAL_LEDGER_ENTRY_TYPES)[number];
+
+export const LEDGER_BUCKETS = [
+  'PARTNER_RECEIVABLE',
+  'PLATFORM_FEE',
+  'TAX_DEDUCTION',
+  'SETTLEMENT_OUTFLOW',
+] as const;
+export type LedgerBucket = (typeof LEDGER_BUCKETS)[number];
+
+export function resolvePartnerTier(priorVerifiedBookings: number): PartnerTierCode {
+  if (priorVerifiedBookings >= TIER_MIN_VERIFIED_BOOKINGS.PLATINUM) return 'PLATINUM';
+  if (priorVerifiedBookings >= TIER_MIN_VERIFIED_BOOKINGS.GOLD) return 'GOLD';
+  return 'STANDARD';
+}
+
+export function nextTierProgress(rollingVerifiedBookings: number): {
+  currentTier: PartnerTierCode;
+  nextTier: PartnerTierCode | null;
+  bookingsToNextTier: number;
+  nextTierThreshold: number | null;
+  windowDays: 90;
+} {
+  const currentTier = resolvePartnerTier(rollingVerifiedBookings);
+  if (currentTier === 'STANDARD') {
+    return {
+      currentTier,
+      nextTier: 'GOLD',
+      bookingsToNextTier: Math.max(0, TIER_MIN_VERIFIED_BOOKINGS.GOLD - rollingVerifiedBookings),
+      nextTierThreshold: TIER_MIN_VERIFIED_BOOKINGS.GOLD,
+      windowDays: 90,
+    };
+  }
+  if (currentTier === 'GOLD') {
+    return {
+      currentTier,
+      nextTier: 'PLATINUM',
+      bookingsToNextTier: Math.max(
+        0,
+        TIER_MIN_VERIFIED_BOOKINGS.PLATINUM - rollingVerifiedBookings,
+      ),
+      nextTierThreshold: TIER_MIN_VERIFIED_BOOKINGS.PLATINUM,
+      windowDays: 90,
+    };
+  }
+  return {
+    currentTier,
+    nextTier: null,
+    bookingsToNextTier: 0,
+    nextTierThreshold: null,
+    windowDays: 90,
+  };
+}

@@ -14,6 +14,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import type {
+  AuditLogListQueryInput,
   BuilderReviewInput,
   MediaReviewInput,
   PartnerReviewInput,
@@ -22,10 +23,14 @@ import type {
 import { AppError } from '../../common/errors/app-error';
 import { DRIZZLE_DB, type Database } from '../../db/db.module';
 import {
+  auditLogs,
+  bookings,
   builders,
   cities,
   commissionMandates,
   complianceDocuments,
+  leadDisputes,
+  leads,
   partnerProfiles,
   projectMedia,
   projects,
@@ -943,6 +948,204 @@ export class AdminService {
         cutoffDate,
         documentCount: documents.length,
         projectReraCount: projectReras.length,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Admin dashboard
+  // ---------------------------------------------------------------------------
+  async getDashboard() {
+    const now = new Date();
+    const cutoffDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const [
+      pendingKycRows,
+      pendingBuilderRows,
+      pendingProjectRows,
+      slaBreachedRows,
+      openDisputeRows,
+      awaitingBookingRows,
+      expiringDocRows,
+      expiringProjectReraRows,
+    ] = await Promise.all([
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(partnerProfiles)
+        .where(eq(partnerProfiles.kycStatus, 'PENDING_REVIEW')),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(builders)
+        .where(eq(builders.verificationStatus, 'PENDING_REVIEW')),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(projects)
+        .where(eq(projects.approvalStatus, 'PENDING_REVIEW')),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(leads)
+        .where(and(eq(leads.status, 'SUBMITTED'), sql`${leads.slaDueAt} < ${now}`)),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(leadDisputes)
+        .where(inArray(leadDisputes.status, ['OPEN', 'UNDER_REVIEW'])),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(bookings)
+        .where(eq(bookings.status, 'SUBMITTED')),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(complianceDocuments)
+        .where(
+          and(
+            isNotNull(complianceDocuments.expiresOn),
+            lte(complianceDocuments.expiresOn, cutoffDate),
+          ),
+        ),
+      this.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(projects)
+        .where(
+          and(
+            eq(projects.isReraExempt, false),
+            isNotNull(projects.reraValidUntil),
+            lte(projects.reraValidUntil, cutoffDate),
+            inArray(projects.approvalStatus, ['LIVE', 'PAUSED']),
+          ),
+        ),
+    ]);
+
+    const pendingBookings = await this.db
+      .select({
+        id: bookings.id,
+        bookingCode: bookings.bookingCode,
+        status: bookings.status,
+        unitIdentifier: bookings.unitIdentifier,
+        saleValuePaise: bookings.saleValuePaise,
+        bookingDate: bookings.bookingDate,
+        createdAt: bookings.createdAt,
+        leadId: bookings.leadId,
+        leadCode: leads.leadCode,
+        buyerFullName: leads.buyerFullName,
+        projectTitle: projects.title,
+        builderBrandName: builders.brandName,
+        partnerFullName: users.fullName,
+        partnerEmail: users.email,
+      })
+      .from(bookings)
+      .innerJoin(leads, eq(bookings.leadId, leads.id))
+      .innerJoin(projects, eq(bookings.projectId, projects.id))
+      .innerJoin(builders, eq(bookings.builderId, builders.id))
+      .innerJoin(users, eq(bookings.partnerUserId, users.id))
+      .where(eq(bookings.status, 'SUBMITTED'))
+      .orderBy(asc(bookings.createdAt))
+      .limit(10);
+
+    const expiringDocs = Number(expiringDocRows[0]?.count ?? 0);
+    const expiringProjectReras = Number(expiringProjectReraRows[0]?.count ?? 0);
+
+    return {
+      counts: {
+        pendingKyc: Number(pendingKycRows[0]?.count ?? 0),
+        pendingBuilders: Number(pendingBuilderRows[0]?.count ?? 0),
+        pendingProjects: Number(pendingProjectRows[0]?.count ?? 0),
+        slaBreachedLeads: Number(slaBreachedRows[0]?.count ?? 0),
+        openDisputes: Number(openDisputeRows[0]?.count ?? 0),
+        bookingsAwaitingVerification: Number(awaitingBookingRows[0]?.count ?? 0),
+        expiringDocs: expiringDocs + expiringProjectReras,
+      },
+      pendingBookings: pendingBookings.map((row) => ({
+        ...row,
+        saleValuePaise: row.saleValuePaise.toString(),
+        createdAt: row.createdAt.toISOString(),
+      })),
+      meta: {
+        generatedAt: now.toISOString(),
+        expiringCutoffDate: cutoffDate,
+        expiringComplianceDocs: expiringDocs,
+        expiringProjectReras,
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Immutable audit log viewer
+  // ---------------------------------------------------------------------------
+  async listAuditLogs(query: AuditLogListQueryInput) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const conditions: SQL[] = [];
+    if (query.actorUserId) conditions.push(eq(auditLogs.actorUserId, query.actorUserId));
+    if (query.action) conditions.push(ilike(auditLogs.action, `%${query.action}%`));
+    if (query.entityType) {
+      conditions.push(ilike(auditLogs.entityType, `%${query.entityType}%`));
+    }
+    if (query.entityId) conditions.push(eq(auditLogs.entityId, query.entityId));
+    if (query.dateFrom) {
+      conditions.push(sql`${auditLogs.createdAt} >= (${query.dateFrom}::date)::timestamptz`);
+    }
+    if (query.dateTo) {
+      conditions.push(
+        sql`${auditLogs.createdAt} < ((${query.dateTo}::date) + interval '1 day')::timestamptz`,
+      );
+    }
+    if (query.search) {
+      const pattern = `%${query.search.replace(/[%_]/g, (character) => `\\${character}`)}%`;
+      const clause = or(
+        ilike(auditLogs.action, pattern),
+        ilike(auditLogs.entityType, pattern),
+        ilike(auditLogs.entityId, pattern),
+        ilike(auditLogs.requestId, pattern),
+        ilike(users.fullName, pattern),
+        ilike(users.email, pattern),
+      );
+      if (clause) conditions.push(clause);
+    }
+    const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const rows = await this.db
+      .select({
+        log: auditLogs,
+        actorFullName: users.fullName,
+        actorEmail: users.email,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .where(whereClause);
+    const total = Number(countRow?.total ?? 0);
+
+    return {
+      data: rows.map((row) => ({
+        id: row.log.id.toString(),
+        actorUserId: row.log.actorUserId,
+        actorRole: row.log.actorRole,
+        actorFullName: row.actorFullName,
+        actorEmail: row.actorEmail,
+        action: row.log.action,
+        entityType: row.log.entityType,
+        entityId: row.log.entityId,
+        beforeJson: row.log.beforeJson,
+        afterJson: row.log.afterJson,
+        requestId: row.log.requestId,
+        ipAddress: row.log.ipAddress,
+        createdAt: row.log.createdAt.toISOString(),
+      })),
+      meta: {
+        page,
+        limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / limit),
       },
     };
   }

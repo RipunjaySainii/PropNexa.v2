@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mulBps, paiseToInrString } from '../src/money';
+import { mulBps, paiseToInrString, parsePaiseString } from '../src/money';
 
 describe('mulBps', () => {
   it('computes the blueprint platform commission on Rs 1 Cr at 350 bps', () => {
@@ -33,5 +33,18 @@ describe('mulBps', () => {
     expect(paiseToInrString(1_000_000_000n)).toBe('10000000.00');
     expect(paiseToInrString(12345n)).toBe('123.45');
     expect(paiseToInrString(-105n)).toBe('-1.05');
+  });
+});
+
+describe('parsePaiseString', () => {
+  it('parses signed integer paise strings into bigint', () => {
+    expect(parsePaiseString('1000000000')).toBe(1000000000n);
+    expect(parsePaiseString('-3150000')).toBe(-3150000n);
+  });
+
+  it('rejects floats and non-integer strings', () => {
+    expect(() => parsePaiseString('100.50')).toThrow(RangeError);
+    expect(() => parsePaiseString('1e6')).toThrow(RangeError);
+    expect(() => parsePaiseString('abc')).toThrow(RangeError);
   });
 });

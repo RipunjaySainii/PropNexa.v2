@@ -6,3 +6,4 @@ export * from './schemas/common.js';
 export * from './schemas/auth.js';
 export * from './schemas/milestone2.js';
 export * from './schemas/milestone3.js';
+export * from './schemas/milestone4.js';

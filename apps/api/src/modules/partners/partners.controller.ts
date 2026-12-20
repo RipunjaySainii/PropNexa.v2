@@ -22,6 +22,11 @@ export class PartnersController {
     return this.partnersService.getProfile(req.user!.userId);
   }
 
+  @Get('dashboard')
+  getDashboard(@Req() req: AuthenticatedRequest) {
+    return this.partnersService.getDashboard(req.user!.userId);
+  }
+
   @Patch('profile')
   updateProfile(
     @Req() req: AuthenticatedRequest,

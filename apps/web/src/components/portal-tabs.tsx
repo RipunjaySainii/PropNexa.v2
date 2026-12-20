@@ -35,8 +35,11 @@ export function PortalTabs({
 }
 
 export const PARTNER_TABS = [
+  { href: '/partner/dashboard', label: 'Dashboard' },
   { href: '/partner/projects', label: 'Project terms' },
   { href: '/partner/leads', label: 'Leads' },
+  { href: '/partner/bookings', label: 'Bookings' },
+  { href: '/partner/earnings', label: 'Earnings' },
   { href: '/partner/support', label: 'Support & disputes' },
   { href: '/partner/profile', label: 'Profile & KYC' },
 ];
@@ -44,16 +47,21 @@ export const PARTNER_TABS = [
 export const BUILDER_TABS = [
   { href: '/builder/dashboard', label: 'Dashboard' },
   { href: '/builder/leads', label: 'Leads' },
+  { href: '/builder/bookings', label: 'Bookings' },
   { href: '/builder/projects', label: 'Projects' },
   { href: '/builder/profile', label: 'Company profile' },
 ];
 
 export const ADMIN_TABS = [
+  { href: '/admin/dashboard', label: 'Dashboard' },
   { href: '/admin/partners', label: 'Partners' },
   { href: '/admin/builders', label: 'Builders' },
   { href: '/admin/projects', label: 'Projects' },
   { href: '/admin/mandates', label: 'Mandates' },
   { href: '/admin/leads', label: 'Leads' },
+  { href: '/admin/bookings', label: 'Bookings' },
+  { href: '/admin/ledger', label: 'Ledger' },
   { href: '/admin/disputes', label: 'Disputes' },
   { href: '/admin/compliance', label: 'Compliance' },
+  { href: '/admin/audit', label: 'Audit' },
 ];
