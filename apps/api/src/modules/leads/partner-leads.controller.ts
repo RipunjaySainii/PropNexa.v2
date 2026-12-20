@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import {
   consentOtpRequestSchema,
   createLeadSchema,
@@ -10,6 +11,7 @@ import {
 } from '@propnexa/shared';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { getRequestAuditMeta } from '../../common/http-request-meta';
+import { consentOtpRateLimit } from '../../common/throttling/rate-limit';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { PartnerLeadsService } from './partner-leads.service';
@@ -21,6 +23,8 @@ export class PartnerLeadsController {
 
   @Post('consent-otp')
   @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle(consentOtpRateLimit)
   sendConsentOtp(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(consentOtpRequestSchema)) body: ConsentOtpRequestInput,

@@ -29,6 +29,7 @@ export class DatabaseLifecycleService implements OnApplicationShutdown {
         new Pool({
           connectionString: config.env.DATABASE_URL,
           max: 10,
+          connectionTimeoutMillis: 5000,
         }),
     },
     {

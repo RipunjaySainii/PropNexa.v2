@@ -50,31 +50,116 @@ export function durationToSeconds(value: string, fallbackSeconds: number): numbe
   }
 }
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  DATABASE_URL: z.string().min(1),
-  TEST_DATABASE_URL: z.string().min(1).optional(),
-  PORT: z.coerce.number().int().positive().default(4000),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
-  JWT_ACCESS_SECRET: z.string().min(32),
-  JWT_REFRESH_SECRET: z.string().min(32),
-  JWT_ACCESS_TTL: z.string().default('15m'),
-  JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
-  PHONE_HASH_PEPPER: z.string().min(32),
-  FIELD_ENCRYPTION_KEY: z
-    .string()
-    .refine((value) => {
-      try {
-        return Buffer.from(value, 'base64').length === 32;
-      } catch {
-        return false;
+const booleanFlag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
+export function parseCorsOrigins(raw: string): string[] {
+  return [...new Set(raw.split(',').map((origin) => origin.trim()).filter(Boolean))];
+}
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    DATABASE_URL: z.string().min(1),
+    TEST_DATABASE_URL: z.string().min(1).optional(),
+    PORT: z.coerce.number().int().positive().default(4000),
+    CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    JWT_ACCESS_SECRET: z.string().min(32),
+    JWT_REFRESH_SECRET: z.string().min(32),
+    JWT_ACCESS_TTL: z.string().default('15m'),
+    JWT_REFRESH_TTL_DAYS: z.coerce.number().int().positive().default(30),
+    PHONE_HASH_PEPPER: z.string().min(32),
+    FIELD_ENCRYPTION_KEY: z
+      .string()
+      .refine((value) => {
+        try {
+          return Buffer.from(value, 'base64').length === 32;
+        } catch {
+          return false;
+        }
+      }, 'FIELD_ENCRYPTION_KEY must be base64-encoded 32 bytes'),
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    LOCAL_UPLOAD_DIR: z.string().default('./var/uploads'),
+    S3_REGION: z.string().min(1).optional(),
+    S3_BUCKET: z.string().min(1).optional(),
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_FORCE_PATH_STYLE: booleanFlag,
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    OTP_DRIVER: z.enum(['console']).default('console'),
+    NEXT_PUBLIC_API_BASE_URL: z.string().url().optional(),
+    RATE_LIMIT_AUTH_LIMIT: z.coerce.number().int().positive().default(60),
+    RATE_LIMIT_AUTH_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+    RATE_LIMIT_AUTH_SENSITIVE_LIMIT: z.coerce.number().int().positive().default(10),
+    RATE_LIMIT_AUTH_SENSITIVE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+    RATE_LIMIT_INQUIRY_LIMIT: z.coerce.number().int().positive().default(20),
+    RATE_LIMIT_INQUIRY_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+    RATE_LIMIT_CONSENT_OTP_LIMIT: z.coerce.number().int().positive().default(10),
+    RATE_LIMIT_CONSENT_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+  })
+  .superRefine((value, ctx) => {
+    const origins = parseCorsOrigins(value.CORS_ORIGIN);
+    if (origins.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CORS_ORIGIN'],
+        message: 'At least one explicit CORS origin is required.',
+      });
+    }
+    for (const origin of origins) {
+      if (origin.includes('*')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGIN'],
+          message: 'Wildcard CORS origins are not allowed; list explicit origins.',
+        });
+        continue;
       }
-    }, 'FIELD_ENCRYPTION_KEY must be base64-encoded 32 bytes'),
-  STORAGE_DRIVER: z.enum(['local']).default('local'),
-  LOCAL_UPLOAD_DIR: z.string().default('./var/uploads'),
-  OTP_DRIVER: z.enum(['console']).default('console'),
-  NEXT_PUBLIC_API_BASE_URL: z.string().url().optional(),
-});
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(origin);
+      } catch {
+        parsed = null;
+      }
+      if (
+        !parsed ||
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+        parsed.origin !== origin
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CORS_ORIGIN'],
+          message: `Invalid CORS origin "${origin}": use exact scheme://host[:port] origins.`,
+        });
+      }
+    }
+
+    if (value.STORAGE_DRIVER === 's3') {
+      if (!value.S3_REGION) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['S3_REGION'],
+          message: 'S3_REGION is required when STORAGE_DRIVER=s3.',
+        });
+      }
+      if (!value.S3_BUCKET) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['S3_BUCKET'],
+          message: 'S3_BUCKET is required when STORAGE_DRIVER=s3.',
+        });
+      }
+    }
+    if (Boolean(value.S3_ACCESS_KEY_ID) !== Boolean(value.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_ACCESS_KEY_ID'],
+        message: 'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided together.',
+      });
+    }
+  });
 
 export type AppEnv = z.infer<typeof envSchema>;
 

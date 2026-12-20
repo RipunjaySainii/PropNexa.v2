@@ -8,7 +8,9 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import {
   createInquirySchema,
@@ -24,6 +26,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { RequireMfa } from '../../common/decorators/require-mfa.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { getRequestAuditMeta } from '../../common/http-request-meta';
+import { inquiryRateLimit } from '../../common/throttling/rate-limit';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { InquiriesService } from './inquiries.service';
@@ -54,6 +57,8 @@ export class PublicInquiriesController {
   @Public()
   @Post()
   @HttpCode(201)
+  @UseGuards(ThrottlerGuard)
+  @Throttle(inquiryRateLimit)
   create(
     @Req() req: AuthenticatedRequest,
     @Body(new ZodValidationPipe(createInquirySchema)) body: CreateInquiryInput,

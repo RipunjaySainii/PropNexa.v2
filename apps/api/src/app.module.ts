@@ -1,7 +1,9 @@
 import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
+import { AppConfigService } from './config/app-config.service';
 import { DbModule } from './db/db.module';
 import { StorageModule } from './adapters/storage/storage.module';
 import { OtpModule } from './adapters/otp/otp.module';
@@ -20,6 +22,7 @@ import { LeadsModule } from './modules/leads/leads.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
+import { HealthModule } from './modules/health/health.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -29,6 +32,19 @@ import { MfaGuard } from './common/guards/mfa.guard';
   imports: [
     AppConfigModule,
     JwtModule.register({}),
+    ThrottlerModule.forRootAsync({
+      imports: [AppConfigModule],
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: config.env.RATE_LIMIT_AUTH_TTL_SECONDS * 1000,
+            limit: config.env.RATE_LIMIT_AUTH_LIMIT,
+          },
+        ],
+      }),
+    }),
     DbModule,
     StorageModule,
     OtpModule,
@@ -47,6 +63,7 @@ import { MfaGuard } from './common/guards/mfa.guard';
     DisputesModule,
     BookingsModule,
     LedgerModule,
+    HealthModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

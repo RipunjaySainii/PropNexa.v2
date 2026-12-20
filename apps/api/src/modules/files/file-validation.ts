@@ -1,4 +1,5 @@
 import { AppError } from '../../common/errors/app-error';
+import { assertSafeStorageKey } from '../../adapters/storage/storage-key';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -14,6 +15,10 @@ const ALLOWED_DECLARED_MIMES = new Set([
   'image/png',
   'image/webp',
 ]);
+
+export function isAllowedDocumentMimeType(mimeType: string): boolean {
+  return ALLOWED_DECLARED_MIMES.has(mimeType.trim().toLowerCase());
+}
 
 export function detectFileType(buffer: Buffer): DetectedFileType | null {
   if (buffer.length >= 5 && buffer.subarray(0, 5).toString('ascii') === '%PDF-') {
@@ -56,7 +61,7 @@ export function validateUpload(
   if (sizeBytes <= 0 || buffer.length === 0) {
     throw new AppError('VALIDATION_ERROR', 'Uploaded file is empty.');
   }
-  const normalizedDeclared = declaredMimeType.toLowerCase();
+  const normalizedDeclared = declaredMimeType.trim().toLowerCase();
   if (!ALLOWED_DECLARED_MIMES.has(normalizedDeclared)) {
     throw new AppError('VALIDATION_ERROR', 'Only PDF, JPG, PNG and WEBP files are allowed.');
   }
@@ -77,7 +82,9 @@ const SERVER_UPLOAD_KEY_PATTERN =
   /^users\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(pdf|jpg|png|webp)$/;
 
 export function assertUploadKeyBelongsToUser(storageKey: string, userId: string): void {
-  if (storageKey.includes('..') || storageKey.includes('\\') || storageKey.startsWith('/')) {
+  try {
+    assertSafeStorageKey(storageKey);
+  } catch {
     throw new AppError('VALIDATION_ERROR', 'Invalid storage key.');
   }
   if (storageKey.startsWith('users/') && !storageKey.startsWith(`users/${userId}/`)) {
@@ -85,6 +92,9 @@ export function assertUploadKeyBelongsToUser(storageKey: string, userId: string)
   }
   const match = SERVER_UPLOAD_KEY_PATTERN.exec(storageKey);
   if (!match || match[1] !== userId) {
-    throw new AppError('VALIDATION_ERROR', 'Storage key must reference a server-generated upload for this account.');
+    throw new AppError(
+      'VALIDATION_ERROR',
+      'Storage key must reference a server-generated upload for this account.',
+    );
   }
 }

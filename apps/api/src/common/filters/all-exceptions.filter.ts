@@ -106,6 +106,30 @@ function mapException(exception: unknown): ErrorBody {
     }
   }
 
+  // Multer / body-parser payload errors
+  const maybeSyntax = exception as { type?: string; status?: number; code?: string } | null;
+  if (maybeSyntax && maybeSyntax.type === 'entity.parse.failed') {
+    return {
+      status: HttpStatus.BAD_REQUEST,
+      code: 'VALIDATION_ERROR',
+      message: 'Malformed JSON request body.',
+      details: {},
+    };
+  }
+  if (
+    maybeSyntax &&
+    (maybeSyntax.code === 'LIMIT_FILE_SIZE' ||
+      maybeSyntax.type === 'entity.too.large' ||
+      maybeSyntax.status === HttpStatus.PAYLOAD_TOO_LARGE)
+  ) {
+    return {
+      status: HttpStatus.PAYLOAD_TOO_LARGE,
+      code: 'VALIDATION_ERROR',
+      message: 'Uploaded payload exceeds the 10 MB limit.',
+      details: {},
+    };
+  }
+
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     const response = exception.getResponse();
@@ -119,6 +143,14 @@ function mapException(exception: unknown): ErrorBody {
       status >= 500 ? 'An unexpected error occurred.' : responseMessage || 'Request failed.';
     if (status === HttpStatus.BAD_REQUEST) {
       return { status, code: 'VALIDATION_ERROR', message: safeMessage, details: {} };
+    }
+    if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+      return {
+        status,
+        code: 'VALIDATION_ERROR',
+        message: 'Uploaded payload exceeds the 10 MB limit.',
+        details: {},
+      };
     }
     if (status === HttpStatus.UNAUTHORIZED) {
       return { status, code: 'UNAUTHORIZED', message: safeMessage, details: {} };
@@ -136,17 +168,6 @@ function mapException(exception: unknown): ErrorBody {
       status: status >= 400 && status < 600 ? status : 500,
       code: status >= 500 ? 'INTERNAL_ERROR' : 'VALIDATION_ERROR',
       message: safeMessage,
-      details: {},
-    };
-  }
-
-  // Body-parser malformed JSON
-  const maybeSyntax = exception as { type?: string; status?: number } | null;
-  if (maybeSyntax && maybeSyntax.type === 'entity.parse.failed') {
-    return {
-      status: HttpStatus.BAD_REQUEST,
-      code: 'VALIDATION_ERROR',
-      message: 'Malformed JSON request body.',
       details: {},
     };
   }

@@ -24,6 +24,8 @@ import { AuditService } from '../audit/audit.service';
 import type { RequestAuditMeta } from '../../common/http-request-meta';
 import {
   assertUploadKeyBelongsToUser,
+  isAllowedDocumentMimeType,
+  MAX_UPLOAD_BYTES,
   validateUpload,
 } from './file-validation';
 
@@ -72,6 +74,12 @@ export class FilesService {
     input: DocumentRegisterInput,
     meta: RequestAuditMeta,
   ) {
+    if (input.sizeBytes <= 0 || input.sizeBytes > MAX_UPLOAD_BYTES) {
+      throw new AppError('VALIDATION_ERROR', 'Document size must be between 1 byte and 10 MB.');
+    }
+    if (!isAllowedDocumentMimeType(input.mimeType)) {
+      throw new AppError('VALIDATION_ERROR', 'Only PDF, JPG, PNG and WEBP documents are allowed.');
+    }
     await this.assertOwnedStorageKey(input.storageKey, user.userId);
     await this.assertOwnerPermission(user, input.ownerType, input.ownerId);
 

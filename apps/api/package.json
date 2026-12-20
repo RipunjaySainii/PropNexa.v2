@@ -17,6 +17,7 @@
     "leads:expire": "nest build && node dist/jobs/expire-leads.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1194.0",
     "@nestjs/common": "12.7.3",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.7.3",
@@ -29,6 +30,7 @@
     "cookie-parser": "1.4.7",
     "dotenv": "18.0.10",
     "drizzle-orm": "0.45.4",
+    "helmet": "9.0.0",
     "otplib": "13.6.0",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",

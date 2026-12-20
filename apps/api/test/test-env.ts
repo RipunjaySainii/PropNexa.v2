@@ -46,6 +46,11 @@ export function configureTestEnv(): string {
 
   process.env.TEST_DATABASE_URL = testUrl;
   process.env.DATABASE_URL = testUrl;
+  // Keep normal E2E suites from tripping throttles; security tests override these explicitly.
+  process.env.RATE_LIMIT_AUTH_LIMIT ??= '10000';
+  process.env.RATE_LIMIT_AUTH_SENSITIVE_LIMIT ??= '10000';
+  process.env.RATE_LIMIT_INQUIRY_LIMIT ??= '10000';
+  process.env.RATE_LIMIT_CONSENT_OTP_LIMIT ??= '10000';
   resetEnvCacheForTests();
   return testUrl;
 }

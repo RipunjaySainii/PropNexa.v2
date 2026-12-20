@@ -7,8 +7,10 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import {
   loginSchema,
   mfaVerifySchema,
@@ -21,8 +23,10 @@ import {
   type SendOtpInput,
   type VerifyOtpInput,
 } from '@propnexa/shared';
+import { Throttle } from '@nestjs/throttler';
 import { AppConfigService } from '../../config/app-config.service';
 import { Public } from '../../common/decorators/public.decorator';
+import { authRateLimit, authSensitiveRateLimit } from '../../common/throttling/rate-limit';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { AuthService } from './auth.service';
@@ -40,6 +44,8 @@ function requestMeta(req: Request & { requestId?: string }): SessionMeta {
 }
 
 @Controller('auth')
+@UseGuards(ThrottlerGuard)
+@Throttle(authRateLimit)
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
@@ -82,6 +88,7 @@ export class AuthController {
 
   @Public()
   @Post('register/partner')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(201)
   async registerPartner(
     @Body(new ZodValidationPipe(registerPartnerSchema)) body: RegisterPartnerInput,
@@ -92,6 +99,7 @@ export class AuthController {
 
   @Public()
   @Post('otp/send')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(200)
   async sendOtp(
     @Body(new ZodValidationPipe(sendOtpSchema)) body: SendOtpInput,
@@ -102,6 +110,7 @@ export class AuthController {
 
   @Public()
   @Post('otp/verify')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(200)
   async verifyOtp(
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtpInput,
@@ -119,6 +128,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(200)
   async login(
     @Body(new ZodValidationPipe(loginSchema)) body: LoginInput,
@@ -135,6 +145,7 @@ export class AuthController {
 
   @Public()
   @Post('mfa/enroll')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(200)
   async enrollMfa(
     @Headers('authorization') authorization: string | undefined,
@@ -157,6 +168,7 @@ export class AuthController {
 
   @Public()
   @Post('mfa/verify')
+  @Throttle(authSensitiveRateLimit)
   @HttpCode(200)
   async verifyMfa(
     @Body(new ZodValidationPipe(mfaVerifySchema)) body: MfaVerifyInput,

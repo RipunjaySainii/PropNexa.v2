@@ -1,4 +1,5 @@
 import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppConfigService } from './config/app-config.service';
@@ -6,10 +7,34 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 export function configureApp(app: INestApplication): void {
   const config = app.get(AppConfigService);
+  const expressInstance = app.getHttpAdapter().getInstance() as {
+    disable?: (setting: string) => void;
+  };
+  expressInstance.disable?.('x-powered-by');
+  app.use(
+    helmet({
+      contentSecurityPolicy: config.isProduction ? undefined : false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: config.isProduction
+        ? { maxAge: 15552000, includeSubDomains: true }
+        : false,
+    }),
+  );
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
+
+  const allowedOrigins = new Set(config.corsOrigins);
   app.enableCors({
-    origin: config.corsOrigins,
+    origin: (
+      origin: string | undefined,
+      callback: (error: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],

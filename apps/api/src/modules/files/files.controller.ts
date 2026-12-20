@@ -29,7 +29,11 @@ export class FilesController {
 
   @Post('upload')
   @HttpCode(201)
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES } }))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, parts: 10 },
+    }),
+  )
   async upload(
     @Req() req: AuthenticatedRequest,
     @UploadedFile() file: UploadedFileLike | undefined,

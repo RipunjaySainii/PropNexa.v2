@@ -4,6 +4,7 @@ import {
   durationToSeconds,
   findRepoRoot,
   loadEnv,
+  parseCorsOrigins,
   type AppEnv,
 } from './env';
 
@@ -34,9 +35,7 @@ export class AppConfigService {
   }
 
   get corsOrigins(): string[] {
-    return this.value.CORS_ORIGIN.split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean);
+    return parseCorsOrigins(this.value.CORS_ORIGIN);
   }
 
   get localUploadRoot(): string {
