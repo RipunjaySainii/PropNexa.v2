@@ -150,8 +150,13 @@ docker compose -f docker-compose.prod.yml --env-file deploy/env.production exec 
 - **Logs:** `docker compose -f docker-compose.prod.yml --env-file deploy/env.production logs -f api web caddy backup`.
 - **Secrets:** rotate JWT/pepper/encryption keys and database passwords in `deploy/env.production`
   through a documented procedure; never commit that file.
-- **Rate limiting:** API throttling uses an in-memory store and Express `trust proxy` defaults;
-  review the reverse-proxy/throttling notes in `README.md` before scaling beyond a single
+- **Rate limiting:** API throttling uses an in-memory store; Express `trust proxy` is set from
+  `TRUST_PROXY` to the exact reverse-proxy hop count (default `1` behind Caddy; never `true`).
+  Review the reverse-proxy/throttling notes in `README.md` before scaling beyond a single
   instance or exposing sensitive endpoints at high volume.
+- **Host backup script:** `deploy/backup-db.sh` runs on the host (requires `pg_dump`), writes
+  custom-format dumps to `BACKUP_LOCAL_DIR` (default `var/backups`), retains them for
+  `BACKUP_LOCAL_RETENTION_DAYS` days (default `7`), and uploads with `rclone` only when
+  `BACKUP_RCLONE_REMOTE` is set.
 - **Backups:** test restores regularly and monitor backup logs/age; losing the S3 bucket or
   encryption passphrase means losing recoverability.

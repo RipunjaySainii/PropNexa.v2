@@ -9,8 +9,10 @@ export function configureApp(app: INestApplication): void {
   const config = app.get(AppConfigService);
   const expressInstance = app.getHttpAdapter().getInstance() as {
     disable?: (setting: string) => void;
+    set?: (setting: string, value: unknown) => void;
   };
   expressInstance.disable?.('x-powered-by');
+  expressInstance.set?.('trust proxy', config.env.TRUST_PROXY);
   app.use(
     helmet({
       contentSecurityPolicy: config.isProduction ? undefined : false,

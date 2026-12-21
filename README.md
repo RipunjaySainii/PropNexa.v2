@@ -172,6 +172,7 @@ Root `.env` is read by both the API and Next.js at build/runtime (existing proce
 | `TEST_DATABASE_URL` | for E2E | `postgresql://propnexa:propnexa_dev@localhost:55432/propnexa_test` | Local loopback DB; E2E global setup creates/resets/seeds it |
 | `PORT` | no | `4000` | API listen port |
 | `CORS_ORIGIN` | no | `http://localhost:3000` | Comma-separated exact origins; wildcards and paths are rejected |
+| `TRUST_PROXY` | no | `1` | Exact number of trusted reverse-proxy hops (bounded integer; never `true`/wildcards) |
 | `JWT_ACCESS_SECRET` | yes | — | ≥ 32 chars; rotate in production |
 | `JWT_REFRESH_SECRET` | yes | — | ≥ 32 chars; rotate in production |
 | `JWT_ACCESS_TTL` | no | `15m` | `s`/`m`/`h`/`d` duration |
@@ -194,10 +195,11 @@ Root `.env` is read by both the API and Next.js at build/runtime (existing proce
 | `NEXT_PUBLIC_SITE_URL` | no | `http://localhost:3000` | Canonical origin used for `metadataBase`, canonical URLs, `sitemap.xml` and `robots.txt` |
 
 > **Rate-limit storage:** throttling uses `@nestjs/throttler`'s in-memory store, which is per
-> process, and `InquiriesService` also tracks per-IP/per-phone windows in in-memory maps. For
-> multi-instance deployments, back both with a shared store (e.g. Redis or PostgreSQL) or enforce
-> limits at the edge/load balancer as well. Only consent OTP limits are DB-backed
-> (`otp_challenges`).
+> process, and `InquiriesService` also tracks per-IP/per-phone windows in in-memory maps (both are
+> per-instance). Only `ConsentOtpService` is DB-backed across instances (consent OTP limits
+> persisted via `otp_challenges`). For multi-instance deployments, back throttler/InquiriesService
+> with a shared store (e.g. Redis or PostgreSQL) or enforce limits at the edge/load balancer as
+> well.
 
 ## Demo credentials (from `pnpm db:seed`)
 
@@ -307,6 +309,10 @@ regularly. If `pg_dump`/`pg_restore` are installed on the host, you can use them
 - **Deployment:** See `docs/DEPLOYMENT.md` for the production Compose stack
   (`docker-compose.prod.yml`), Caddy TLS reverse proxy, API/web Docker images, and encrypted S3
   database backups.
+- **Host backups:** `deploy/backup-db.sh` runs `pg_dump -Fc`, keeps 7 days locally under
+  `var/backups` (`BACKUP_LOCAL_RETENTION_DAYS`), and uploads with `rclone` when
+  `BACKUP_RCLONE_REMOTE` is set. Make it executable on Linux (`chmod +x deploy/backup-db.sh`;
+  Git index mode `100755`).
 - **Secrets:** Use a secrets manager or platform-injected env vars. Never ship the `.env.example`
   values. Rotate JWT secrets and encryption/pepper keys with a documented migration plan.
 - **TLS & cookies:** Terminate TLS in front of the web app and API. Keep the refresh cookie
@@ -320,16 +326,17 @@ regularly. If `pg_dump`/`pg_restore` are installed on the host, you can use them
   `/auth/*`, `/public/inquiries` and consent OTP issuance are rate-limited via
   `@nestjs/throttler`. The throttler uses an in-memory store keyed per process, so limits are
   **single-instance only**; for horizontal scaling use a shared throttler store (e.g. Redis) or
-  enforce equivalent limits at the edge/load balancer. Only the DB-backed consent OTP limits
-  (persisted via `otp_challenges`) are shared across instances and remain authoritative; the
-  `InquiriesService` per-IP (20 / 10 min) and per-phone (5 / 10 min) limits are in-memory maps and
-  are likewise per-instance until moved to a shared store such as Redis or PostgreSQL.
-- **Reverse proxies (`trust proxy`):** Throttling and audit records key off Express `req.ip`. By
-  default Express ignores `X-Forwarded-For`, so behind a load balancer or reverse proxy every
-  client appears as the proxy IP and shares one rate-limit bucket. Configure Express `trust proxy`
-  at bootstrap for the exact number of trusted proxy hops (e.g. `1` for a single load balancer) —
-  never a blanket `true`, which lets clients spoof `X-Forwarded-For` — and terminate TLS at the
-  proxy with `CORS_ORIGIN` using the public HTTPS origins.
+  enforce equivalent limits at the edge/load balancer. Only `ConsentOtpService` is DB-backed
+  across instances (its consent OTP limits are persisted via `otp_challenges` and remain
+  authoritative); both `@nestjs/throttler` and `InquiriesService` (per-IP 20 / 10 min, per-phone
+  5 / 10 min) use in-memory per-instance maps until moved to a shared store such as Redis or
+  PostgreSQL.
+- **Reverse proxies (`trust proxy`):** Throttling and audit records key off Express `req.ip`.
+  `TRUST_PROXY` sets Express `trust proxy` at bootstrap to an exact integer hop count (default `1`
+  for the single Caddy proxy in `docker-compose.prod.yml`; use `0` when clients connect directly).
+  It is validated as a bounded integer and never accepts blanket `true` or wildcards, which would
+  let clients spoof `X-Forwarded-For`. Terminate TLS at the proxy with `CORS_ORIGIN` using the
+  public HTTPS origins.
 - **Health checks:** Point load balancer/orchestrator liveness/readiness probes at
   `GET /api/v1/health` (returns `503` when the DB is unreachable). Graceful shutdown hooks are
   enabled in `main.ts`.

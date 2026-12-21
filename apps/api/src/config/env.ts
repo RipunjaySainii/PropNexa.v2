@@ -66,6 +66,8 @@ const envSchema = z
     TEST_DATABASE_URL: z.string().min(1).optional(),
     PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    // Exact number of trusted reverse-proxy hops (integer only; never `true`).
+    TRUST_PROXY: z.coerce.number().int().min(0).max(20).default(1),
     JWT_ACCESS_SECRET: z.string().min(32),
     JWT_REFRESH_SECRET: z.string().min(32),
     JWT_ACCESS_TTL: z.string().default('15m'),
