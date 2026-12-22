@@ -55,7 +55,9 @@ Edit `deploy/env.production` and replace every placeholder. Notes:
   Without it, encrypted backups cannot be restored.
 - `STORAGE_DRIVER=s3` keeps KYC and project documents in the private documents bucket. Do not
   use local disk storage in production.
-- `OTP_DRIVER=console` is a development stub; a real DLT-compliant SMS provider must be wired in
+- `OTP_DRIVER=console` is a development stub and is rejected when `NODE_ENV=production` unless
+  `ALLOW_CONSOLE_OTP=true` is explicitly set as a temporary staging override (which logs a loud
+  warning). Use a `msg91`, `fast2sms`, or `whatsapp` driver with its credentials filled in
   before live launch (see the security checklist in the root `README.md`).
 - The API reads optional S3 settings (`S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`, `S3_ACCESS_KEY_ID`,
   `S3_SECRET_ACCESS_KEY`) from the env file. The backup container uses the AWS CLI, so it reads

@@ -98,7 +98,11 @@ describe('Milestone 5 - security and operational hardening (e2e)', () => {
 
   it('enables CSP and HSTS when NODE_ENV=production', async () => {
     const previousNodeEnv = process.env.NODE_ENV;
+    const previousAllowConsoleOtp = process.env.ALLOW_CONSOLE_OTP;
     process.env.NODE_ENV = 'production';
+    // Production rejects OTP_DRIVER=console unless explicitly overridden; the harness
+    // replaces OTP_SENDER, so this only satisfies startup config validation.
+    process.env.ALLOW_CONSOLE_OTP = 'true';
     resetEnvCacheForTests();
     let prodHarness: TestHarness | null = null;
     try {
@@ -113,6 +117,8 @@ describe('Milestone 5 - security and operational hardening (e2e)', () => {
     } finally {
       if (prodHarness) await prodHarness.close();
       process.env.NODE_ENV = previousNodeEnv;
+      if (previousAllowConsoleOtp === undefined) delete process.env.ALLOW_CONSOLE_OTP;
+      else process.env.ALLOW_CONSOLE_OTP = previousAllowConsoleOtp;
       resetEnvCacheForTests();
     }
   });

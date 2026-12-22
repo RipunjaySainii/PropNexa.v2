@@ -186,7 +186,12 @@ Root `.env` is read by both the API and Next.js at build/runtime (existing proce
 | `S3_ENDPOINT` | no | e.g. `https://s3.ap-south-1.amazonaws.com` | Optional custom/S3-compatible endpoint |
 | `S3_FORCE_PATH_STYLE` | no | `false` | `true` for path-style endpoints (MinIO/LocalStack) |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | no | — | Optional static credentials; must be provided together. Otherwise the default AWS credential chain is used |
-| `OTP_DRIVER` | no | `console` | Local console stub only |
+| `OTP_DRIVER` | no | `console` | `console` (dev/test only), `msg91`, `fast2sms`, or `whatsapp` |
+| `ALLOW_CONSOLE_OTP` | no | `false` | Must be explicitly `true` to allow `OTP_DRIVER=console` when `NODE_ENV=production` (logs a loud warning) |
+| `OTP_HTTP_TIMEOUT_MS` | no | `10000` | AbortController timeout for provider OTP HTTP requests |
+| `MSG91_AUTH_KEY` / `MSG91_TEMPLATE_ID` | if `msg91` | — | Required for `OTP_DRIVER=msg91` (`MSG91_API_URL` optional) |
+| `FAST2SMS_API_KEY` | if `fast2sms` | — | Required for `OTP_DRIVER=fast2sms` (`FAST2SMS_API_URL` optional) |
+| `WHATSAPP_ACCESS_TOKEN` / `WHATSAPP_PHONE_NUMBER_ID` / `WHATSAPP_TEMPLATE_NAME` | if `whatsapp` | — | Required for WhatsApp Cloud API (`WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_API_VERSION`, `WHATSAPP_API_URL` optional) |
 | `RATE_LIMIT_AUTH_LIMIT` / `RATE_LIMIT_AUTH_TTL_SECONDS` | no | `60` / `60` | Auth route bucket (per IP) |
 | `RATE_LIMIT_AUTH_SENSITIVE_LIMIT` / `RATE_LIMIT_AUTH_SENSITIVE_TTL_SECONDS` | no | `10` / `60` | Sensitive auth endpoints (login/register/OTP) |
 | `RATE_LIMIT_INQUIRY_LIMIT` / `RATE_LIMIT_INQUIRY_TTL_SECONDS` | no | `20` / `600` | `/public/inquiries` bucket, in addition to in-memory per-IP (20 / 10 min) and per-phone (5 / 10 min) limits in `InquiriesService` (also per-instance) |
@@ -348,8 +353,9 @@ regularly. If `pg_dump`/`pg_restore` are installed on the host, you can use them
 The following items require accounts, vendors or professional sign-off outside this repository:
 
 - [ ] **SMS / OTP DLT:** Register entity, sender ID and DLT-approved templates for login and buyer
-      consent OTPs; replace the console `OtpSender` with the DLT-compliant SMS provider and store
-      provider credentials in a secrets manager.
+      consent OTPs; select `OTP_DRIVER=msg91` or `fast2sms` (or `whatsapp` with an approved
+      template), store provider credentials in a secrets manager, and never enable
+      `ALLOW_CONSOLE_OTP` in production beyond an explicit temporary staging verification.
 - [ ] **AWS S3 bucket policy:** Create a private bucket in the chosen region, enable Block Public
       Access, default encryption, versioning and access logging; attach a least-privilege IAM
       policy (put/get/head/delete on the documents prefix only) and verify lifecycle/retention

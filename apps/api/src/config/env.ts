@@ -90,7 +90,20 @@ const envSchema = z
     S3_FORCE_PATH_STYLE: booleanFlag,
     S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-    OTP_DRIVER: z.enum(['console']).default('console'),
+    OTP_DRIVER: z.enum(['console', 'msg91', 'fast2sms', 'whatsapp']).default('console'),
+    ALLOW_CONSOLE_OTP: booleanFlag,
+    OTP_HTTP_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    MSG91_AUTH_KEY: z.string().min(1).optional(),
+    MSG91_TEMPLATE_ID: z.string().min(1).optional(),
+    MSG91_API_URL: z.string().url().optional(),
+    FAST2SMS_API_KEY: z.string().min(1).optional(),
+    FAST2SMS_API_URL: z.string().url().optional(),
+    WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+    WHATSAPP_TEMPLATE_NAME: z.string().min(1).optional(),
+    WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(1).default('en_US'),
+    WHATSAPP_API_VERSION: z.string().min(1).default('v20.0'),
+    WHATSAPP_API_URL: z.string().url().optional(),
     NEXT_PUBLIC_API_BASE_URL: z.string().url().optional(),
     RATE_LIMIT_AUTH_LIMIT: z.coerce.number().int().positive().default(60),
     RATE_LIMIT_AUTH_TTL_SECONDS: z.coerce.number().int().positive().default(60),
@@ -161,23 +174,82 @@ const envSchema = z
         message: 'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be provided together.',
       });
     }
+
+    if (value.OTP_DRIVER === 'console' && value.NODE_ENV === 'production' && !value.ALLOW_CONSOLE_OTP) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['OTP_DRIVER'],
+        message:
+          'OTP_DRIVER=console is not allowed when NODE_ENV=production unless ALLOW_CONSOLE_OTP=true is explicitly set.',
+      });
+    }
+    if (value.OTP_DRIVER === 'msg91') {
+      if (!value.MSG91_AUTH_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MSG91_AUTH_KEY'],
+          message: 'MSG91_AUTH_KEY is required when OTP_DRIVER=msg91.',
+        });
+      }
+      if (!value.MSG91_TEMPLATE_ID) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MSG91_TEMPLATE_ID'],
+          message: 'MSG91_TEMPLATE_ID is required when OTP_DRIVER=msg91.',
+        });
+      }
+    }
+    if (value.OTP_DRIVER === 'fast2sms' && !value.FAST2SMS_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FAST2SMS_API_KEY'],
+        message: 'FAST2SMS_API_KEY is required when OTP_DRIVER=fast2sms.',
+      });
+    }
+    if (value.OTP_DRIVER === 'whatsapp') {
+      if (!value.WHATSAPP_ACCESS_TOKEN) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_ACCESS_TOKEN'],
+          message: 'WHATSAPP_ACCESS_TOKEN is required when OTP_DRIVER=whatsapp.',
+        });
+      }
+      if (!value.WHATSAPP_PHONE_NUMBER_ID) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_PHONE_NUMBER_ID'],
+          message: 'WHATSAPP_PHONE_NUMBER_ID is required when OTP_DRIVER=whatsapp.',
+        });
+      }
+      if (!value.WHATSAPP_TEMPLATE_NAME) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WHATSAPP_TEMPLATE_NAME'],
+          message: 'WHATSAPP_TEMPLATE_NAME is required when OTP_DRIVER=whatsapp.',
+        });
+      }
+    }
   });
 
 export type AppEnv = z.infer<typeof envSchema>;
 
-let cachedEnv: AppEnv | null = null;
-
-export function loadEnv(options: { reload?: boolean } = {}): AppEnv {
-  if (cachedEnv && !options.reload) return cachedEnv;
-  loadRootDotenv();
-  const parsed = envSchema.safeParse(process.env);
+export function parseEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
+  const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
       .join('; ');
     throw new Error(`Invalid environment configuration: ${details}`);
   }
-  cachedEnv = parsed.data;
+  return parsed.data;
+}
+
+let cachedEnv: AppEnv | null = null;
+
+export function loadEnv(options: { reload?: boolean } = {}): AppEnv {
+  if (cachedEnv && !options.reload) return cachedEnv;
+  loadRootDotenv();
+  cachedEnv = parseEnv(process.env);
   return cachedEnv;
 }
 
