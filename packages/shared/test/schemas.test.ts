@@ -7,6 +7,10 @@ import {
   sendOtpSchema,
   verifyOtpSchema,
 } from '../src/schemas/auth';
+import {
+  manualLedgerEntrySchema,
+  paymentProofSubmitSchema,
+} from '../src/schemas/milestone4';
 
 const cityId = '11111111-1111-4111-8111-111111111111';
 
@@ -61,6 +65,41 @@ describe('strict auth schemas', () => {
     expect(() =>
       mfaVerifySchema.parse({ tempMfaToken: 'x'.repeat(30), code: 'abcdef' }),
     ).toThrow();
+  });
+
+  it('rejects raw storage keys on payment proof submission and requires payout evidence on PAID_TO_PARTNER entries', () => {
+    const proof = {
+      amountPaise: '35000000',
+      paymentDate: '2026-12-20',
+      paymentMode: 'NEFT',
+      utrReference: 'UTR123',
+      invoiceReference: 'INV123',
+      idempotencyKey: 'proof:1',
+    };
+    expect(paymentProofSubmitSchema.parse(proof)).toMatchObject(proof);
+    expect(() =>
+      paymentProofSubmitSchema.parse({
+        ...proof,
+        evidenceStorageKey: 'users/00000000-0000-4000-8000-000000000001/file.pdf',
+      }),
+    ).toThrow();
+
+    const payout = {
+      bookingId: '11111111-1111-4111-8111-111111111111',
+      entryType: 'PAID_TO_PARTNER',
+      amountPaise: '-29925000',
+      reason: 'Manual payout',
+      idempotencyKey: 'ledger:1',
+      invoiceReference: 'INV123',
+      paymentUtrReference: 'UTR123',
+    };
+    expect(() => manualLedgerEntrySchema.parse(payout)).toThrow();
+    expect(
+      manualLedgerEntrySchema.parse({
+        ...payout,
+        paymentEvidenceStorageKey: 'users/00000000-0000-4000-8000-000000000001/file.pdf',
+      }),
+    ).toMatchObject({ entryType: 'PAID_TO_PARTNER' });
   });
 
   it('exposes canonical error codes with HTTP statuses', () => {

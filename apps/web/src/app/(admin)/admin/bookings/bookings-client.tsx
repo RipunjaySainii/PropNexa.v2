@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  FileText,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -35,6 +36,7 @@ import {
 import type { BookingDto, BookingListResponse } from '@/lib/milestone4-types';
 import { usePortalData } from '@/lib/use-portal-data';
 import { CancelBookingModal, VerifyBookingModal } from './booking-action-modals';
+import { PaymentProofReviewModal } from './payment-proof-review-modal';
 
 export function AdminBookingsClient({
   initialStatus,
@@ -49,6 +51,7 @@ export function AdminBookingsClient({
   const [page, setPage] = useState(1);
   const [verifyTarget, setVerifyTarget] = useState<BookingDto | null>(null);
   const [cancelTarget, setCancelTarget] = useState<BookingDto | null>(null);
+  const [proofTarget, setProofTarget] = useState<BookingDto | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const queryParams = new URLSearchParams();
@@ -94,6 +97,11 @@ export function AdminBookingsClient({
     reload();
   }
 
+  function handleProofReviewed(message: string) {
+    setSuccessMessage(message);
+    reload();
+  }
+
   const bookings = data?.data ?? [];
   const meta = data?.meta;
 
@@ -106,8 +114,10 @@ export function AdminBookingsClient({
         <div>
           <p className="text-sm font-semibold text-navy">Booking oversight</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            Verify SUBMITTED bookings to compute and permanently lock tier math, or cancel with
-            mandatory reason. Every action writes immutable audit logs and append-only ledger rows.
+            Verify SUBMITTED bookings to compute and permanently lock tier math, cancel with
+            mandatory reason, or review persisted builder payment proofs (approve appends one
+            RECEIVED_FROM_BUILDER row; GST is never auto-posted). Every action writes immutable
+            audit logs and append-only ledger rows.
           </p>
         </div>
       </div>
@@ -339,30 +349,42 @@ export function AdminBookingsClient({
                       </div>
                     ) : null}
 
-                    {booking.status !== 'CANCELLED' ? (
-                      <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-                        {booking.status === 'SUBMITTED' ? (
+                    <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setProofTarget(booking)}
+                        className="w-full sm:w-auto"
+                      >
+                        <FileText className="h-4 w-4" />
+                        Payment proofs
+                      </Button>
+                      {booking.status !== 'CANCELLED' ? (
+                        <>
+                          {booking.status === 'SUBMITTED' ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => setVerifyTarget(booking)}
+                              className="w-full sm:w-auto"
+                            >
+                              <ShieldCheck className="h-4 w-4" />
+                              Verify booking
+                            </Button>
+                          ) : null}
                           <Button
                             type="button"
+                            variant="destructive"
                             size="sm"
-                            onClick={() => setVerifyTarget(booking)}
+                            onClick={() => setCancelTarget(booking)}
                             className="w-full sm:w-auto"
                           >
-                            <ShieldCheck className="h-4 w-4" />
-                            Verify booking
+                            Cancel booking
                           </Button>
-                        ) : null}
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setCancelTarget(booking)}
-                          className="w-full sm:w-auto"
-                        >
-                          Cancel booking
-                        </Button>
-                      </div>
-                    ) : null}
+                        </>
+                      ) : null}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -417,6 +439,14 @@ export function AdminBookingsClient({
           booking={cancelTarget}
           onClose={() => setCancelTarget(null)}
           onCancelled={handleCancelled}
+        />
+      ) : null}
+
+      {proofTarget ? (
+        <PaymentProofReviewModal
+          booking={proofTarget}
+          onClose={() => setProofTarget(null)}
+          onReviewed={handleProofReviewed}
         />
       ) : null}
     </div>

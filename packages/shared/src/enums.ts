@@ -127,6 +127,9 @@ export function isAdminRole(role: string): role is (typeof ADMIN_ROLES)[number] 
 export const BOOKING_STATUSES = ['SUBMITTED', 'VERIFIED', 'CANCELLED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+export const BOOKING_PAYMENT_PROOF_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type BookingPaymentProofStatus = (typeof BOOKING_PAYMENT_PROOF_STATUSES)[number];
+
 export const PARTNER_TIER_CODES = ['STANDARD', 'GOLD', 'PLATINUM'] as const;
 export type PartnerTierCode = (typeof PARTNER_TIER_CODES)[number];
 

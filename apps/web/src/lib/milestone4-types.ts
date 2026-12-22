@@ -1,4 +1,5 @@
 import type {
+  BookingPaymentProofStatus,
   BookingStatus,
   CommissionRoute,
   LedgerBucket,
@@ -49,6 +50,44 @@ export interface BookingDto {
 export interface BookingListResponse {
   data: BookingDto[];
   meta: PageMeta;
+}
+
+export interface UploadedFileResponse {
+  storageKey: string;
+  mimeType: string;
+  sizeBytes: number;
+  originalFilename: string;
+}
+
+export interface BookingPaymentProofDto {
+  id: string;
+  bookingId: string;
+  bookingCode?: string | null;
+  submittedBy: string;
+  amountPaise: string;
+  paymentDate: string;
+  paymentMode: string;
+  utrReference: string;
+  invoiceReference: string;
+  evidenceStorageKey: string;
+  status: BookingPaymentProofStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  settlementLedgerEntryId: string | null;
+  idempotencyKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingPaymentProofListResponse {
+  data: BookingPaymentProofDto[];
+  meta: { total: number };
+}
+
+export interface BookingPaymentProofApproveResponse extends BookingPaymentProofDto {
+  linkedLedgerEntryId: string;
+  ledgerEntry: LedgerEntryDto;
 }
 
 export interface LedgerEntryDto {

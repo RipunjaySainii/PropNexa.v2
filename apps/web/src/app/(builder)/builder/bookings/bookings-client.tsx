@@ -4,9 +4,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  FileText,
   Plus,
   RefreshCw,
   Search,
+  Upload,
 } from 'lucide-react';
 import { BOOKING_STATUSES, type BookingStatus } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
@@ -31,10 +33,16 @@ import {
   humanizeEnum,
 } from '@/lib/format';
 import type { BuilderLeadListResponse } from '@/lib/lead-types';
-import type { BookingDto, BookingListResponse } from '@/lib/milestone4-types';
+import type {
+  BookingDto,
+  BookingListResponse,
+  BookingPaymentProofDto,
+} from '@/lib/milestone4-types';
 import { usePortalData } from '@/lib/use-portal-data';
+import { BuilderProofsPanel } from './builder-proofs-panel';
 import { ConfirmPayableModal } from './confirm-payable-modal';
 import { CreateBookingModal } from './create-booking-modal';
+import { SubmitPaymentProofModal } from './payment-proof-modal';
 
 const BOOKABLE_LEAD_STATUSES = new Set(['ACCEPTED', 'SITE_VISIT', 'NEGOTIATION']);
 
@@ -45,6 +53,8 @@ export function BuilderBookingsClient() {
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [payableBooking, setPayableBooking] = useState<BookingDto | null>(null);
+  const [proofBooking, setProofBooking] = useState<BookingDto | null>(null);
+  const [expandedProofsBookingId, setExpandedProofsBookingId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const queryParams = new URLSearchParams();
@@ -98,6 +108,15 @@ export function BuilderBookingsClient() {
     bookingsState.reload();
   }
 
+  function handleProofSubmitted(proof: BookingPaymentProofDto) {
+    setProofBooking(null);
+    setExpandedProofsBookingId(proof.bookingId);
+    setSuccessMessage(
+      `Payment proof submitted for ${proof.bookingCode ?? 'booking'} with status ${proof.status} (UTR ${proof.utrReference}, ${formatInrFromPaise(proof.amountPaise)}). The file is stored privately and now awaits Ops/Admin review; no ledger entry is appended until approval and GST is not auto-posted.`,
+    );
+    bookingsState.reload();
+  }
+
   const bookings = bookingsState.data?.data ?? [];
   const meta = bookingsState.data?.meta;
 
@@ -111,8 +130,10 @@ export function BuilderBookingsClient() {
           <div>
             <p className="text-sm font-semibold text-navy">Bookings for your projects</p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              Record a booking against an ACCEPTED, SITE_VISIT or NEGOTIATION lead. Commission
-              math uses BigInt paise and the lead&apos;s locked commercial snapshot.
+              Record a booking against an ACCEPTED, SITE_VISIT or NEGOTIATION lead. Submit
+              persisted payment proofs with private file upload for Ops review, or record an
+              audit-only payable confirmation. Commission math uses BigInt paise and the
+              lead&apos;s locked commercial snapshot.
             </p>
           </div>
         </div>
@@ -261,17 +282,46 @@ export function BuilderBookingsClient() {
                             {booking.saleValuePaise} paise
                           </p>
                         </div>
-                        {booking.status === 'SUBMITTED' ? (
+                        <div className="flex flex-col gap-2 sm:items-end">
+                          {booking.status === 'SUBMITTED' || booking.status === 'VERIFIED' ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => setProofBooking(booking)}
+                              className="w-full sm:w-auto"
+                            >
+                              <Upload className="h-4 w-4" />
+                              Submit payment proof
+                            </Button>
+                          ) : null}
+                          {booking.status === 'SUBMITTED' ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setPayableBooking(booking)}
+                              className="w-full sm:w-auto"
+                            >
+                              Confirm payable (audit only)
+                            </Button>
+                          ) : null}
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setPayableBooking(booking)}
+                            onClick={() =>
+                              setExpandedProofsBookingId((current) =>
+                                current === booking.id ? null : booking.id,
+                              )
+                            }
                             className="w-full sm:w-auto"
                           >
-                            Confirm payable
+                            <FileText className="h-4 w-4" />
+                            {expandedProofsBookingId === booking.id
+                              ? 'Hide payment proofs'
+                              : 'Payment proofs'}
                           </Button>
-                        ) : null}
+                        </div>
                       </div>
                     </div>
 
@@ -311,6 +361,10 @@ export function BuilderBookingsClient() {
                     </dl>
 
                     <BookingSnapshot booking={booking} />
+
+                    {expandedProofsBookingId === booking.id ? (
+                      <BuilderProofsPanel bookingId={booking.id} />
+                    ) : null}
 
                     {booking.status === 'CANCELLED' ? (
                       <div className="mt-3 rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-xs text-danger">
@@ -376,6 +430,14 @@ export function BuilderBookingsClient() {
           booking={payableBooking}
           onClose={() => setPayableBooking(null)}
           onConfirmed={handlePayableConfirmed}
+        />
+      ) : null}
+
+      {proofBooking ? (
+        <SubmitPaymentProofModal
+          booking={proofBooking}
+          onClose={() => setProofBooking(null)}
+          onSubmitted={handleProofSubmitted}
         />
       ) : null}
     </div>

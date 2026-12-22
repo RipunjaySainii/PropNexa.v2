@@ -374,7 +374,7 @@ export function AdminLedgerClient() {
                             ) : null}
                             {entry.paymentEvidenceStorageKey ? (
                               <p className="mt-0.5 break-all text-[11px] text-muted-foreground">
-                                Evidence:{' '}
+                                Private evidence key:{' '}
                                 <span className="font-mono text-navy tabular-nums">
                                   {entry.paymentEvidenceStorageKey}
                                 </span>

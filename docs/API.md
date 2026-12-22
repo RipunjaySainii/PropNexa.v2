@@ -68,6 +68,7 @@ Roles:
 | `/builder/projects` (own builder ONLY) | - | - | C, U (own) | R, Approve | R, Approve |
 | `/builder/leads` (own builder ONLY) | - | - | R, Accept/Reject/Milestone (own) | R (all) | R (all) |
 | `/bookings` verify & tier lock | - | R (own) | C / milestone | Verify / Cancel | Verify / Cancel |
+| `/bookings/:id/payment-proofs` (submit, review, download) | - | - | C / R / Download (own builder) | R / Review / Download | R / Review / Download |
 | `/partner/ledger` (own entries ONLY) | - | R / CSV (own) | - | R (all) | R (all) |
 | `/admin/ledger/entries` (append) | - | - | - | C (append) | C (append) |
 | `/admin/tiers` config update | - | - | - | R | C / R |
@@ -155,7 +156,10 @@ Roles:
 - `POST /builder/leads/:id/milestone` — Move accepted lead forward (`ACCEPTED -> SITE_VISIT -> NEGOTIATION`). Logs `lead_status_history` + audit log.
 - `POST /builder/bookings` — Record booking against an `ACCEPTED` / `SITE_VISIT` / `NEGOTIATION` lead. Body: `{ leadId, unitIdentifier, saleValuePaise, bookingAmountPaise?, bookingDate, evidenceStorageKey? }`. Moves lead → `BOOKED`, creates booking (`SUBMITTED`), appends `ESTIMATED` ledger entry (using lead's snapshot + provisional retention ceiling) pending admin verification.
 - `GET /builder/bookings` — Bookings for this builder's projects.
-- `POST /builder/bookings/:id/confirm-payable` — Builder uploads payout statement / UTR proof confirming commission paid (for Model A Direct or Model B transfer to PropNexa).
+- `POST /builder/bookings/:id/confirm-payable` — Audit-only payable confirmation (optional `paymentUtrReference`, `invoiceReference`, `evidenceStorageKey`, `note`). Writes an audit log and notifies the partner; it does not create a payment-proof row, mutate ledger rows or change booking status.
+- `POST /builder/bookings/:id/payment-proofs` — **Multipart persisted payment proof** (`file` + `amountPaise`, `paymentDate`, `paymentMode`, `utrReference`, `invoiceReference`, `idempotencyKey`). Eligible only for `SUBMITTED` or `VERIFIED` bookings owned by the caller's builder, with at most one active `PENDING`/`APPROVED` proof per booking. Raw storage-key fields are rejected. Uses the private storage adapter with MIME/magic-byte/10 MB validation and returns a `PENDING` proof. Duplicate idempotency key or active normalized UTR returns `409 IDEMPOTENCY_CONFLICT`; ineligible state returns `409 INVALID_STATE_TRANSITION`.
+- `GET /builder/bookings/:id/payment-proofs` — List persisted proofs for an owned booking (optional `status` filter). Rejected proofs remain visible and permit resubmission.
+- `GET /builder/bookings/:id/payment-proofs/:proofId/download` — Authenticated private download for active members of the booking's builder; `Cache-Control: private, no-store`, no public URLs.
 
 
 **Ledger Sign & Double-Counting Rule:**
@@ -183,7 +187,11 @@ Roles:
   7. Append reversing adjustment if prior `ESTIMATED` differed + append `APPROVED` ledger rows (`PARTNER_RECEIVABLE` and `PLATFORM_FEE` buckets) with deterministic `idempotency_key`.
   8. Write `audit_logs` + notify partner.
 - `POST /admin/bookings/:id/cancel` — Cancels booking, appends reversing `CANCELLATION` / `REVERSAL` ledger entries (never deletes), records `cancellation_reason`, writes `audit_logs`.
-- `POST /admin/ledger/entries` — Append manual entry (`RECEIVED_FROM_BUILDER`, `TDS_DEDUCTION`, `GST_COMPONENT`, `PAID_TO_PARTNER`, `ADJUSTMENT`) with mandatory `reason`, `idempotencyKey`, and (for `PAID_TO_PARTNER`) `paymentUtrReference` + `invoiceReference`.
+- `GET /admin/bookings/:id/payment-proofs` — List persisted builder payment proofs for a booking (optional `status` filter).
+- `POST /admin/bookings/:id/payment-proofs/:proofId/approve` — Row-locked review: requires a `PENDING` proof on a non-cancelled booking, appends exactly one `RECEIVED_FROM_BUILDER` ledger row using the proof UTR/invoice/evidence with deterministic `idempotency_key`, links it via `settlement_ledger_entry_id`, marks the proof `APPROVED`, and writes an audit log (actor, previous/new status, request ID). Existing ledger rows are never mutated and GST is never auto-posted.
+- `POST /admin/bookings/:id/payment-proofs/:proofId/reject` — Requires `{ reason }`; marks a `PENDING` proof `REJECTED` with reviewer metadata and audit log. No ledger row is appended, and the builder may resubmit.
+- `GET /admin/bookings/:id/payment-proofs/:proofId/download` — Authenticated private download (`Cache-Control: private, no-store`).
+- `POST /admin/ledger/entries` — Append manual entry (`RECEIVED_FROM_BUILDER`, `TDS_DEDUCTION`, `GST_COMPONENT`, `PAID_TO_PARTNER`, `ADJUSTMENT`) with mandatory `reason`, `idempotencyKey`, and (for `PAID_TO_PARTNER`) `paymentUtrReference`, `invoiceReference` + `paymentEvidenceStorageKey` from a private file upload.
 - `GET /admin/ledger` & `GET /admin/compliance/expiring` & `GET /admin/audit-logs` — Searchable compliance & immutable audit views.
 - `GET /admin/inquiries` / `PATCH /admin/inquiries/:id` — Manage public inquiry pipeline.
 
@@ -207,3 +215,7 @@ Roles:
 **Bookings:**
 `SUBMITTED -> VERIFIED | CANCELLED`
 `VERIFIED -> CANCELLED` (reverses ledger entries; never deletes)
+
+**Booking payment proofs:**
+`(none) -> PENDING -> APPROVED | REJECTED`
+`REJECTED -> PENDING` (new submission against the same eligible booking, new idempotency key)

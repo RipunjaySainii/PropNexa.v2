@@ -150,6 +150,11 @@ export const disputeStatusEnum = pgEnum('dispute_status', [
   'CLOSED',
 ]);
 export const bookingStatusEnum = pgEnum('booking_status', ['SUBMITTED', 'VERIFIED', 'CANCELLED']);
+export const bookingPaymentProofStatusEnum = pgEnum('booking_payment_proof_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
+]);
 export const ledgerEntryTypeEnum = pgEnum('ledger_entry_type', [
   'ESTIMATED',
   'UNDER_VERIFICATION',
@@ -968,6 +973,51 @@ export const commissionLedgerEntries = pgTable(
     index('idx_ledger_partner').on(table.partnerUserId, table.entrySeq.desc()),
     index('idx_ledger_booking').on(table.bookingId, table.entrySeq),
     index('idx_ledger_entry_type').on(table.entryType, table.createdAt.desc()),
+  ],
+);
+
+export const bookingPaymentProofs = pgTable(
+  'booking_payment_proofs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id),
+    submittedBy: uuid('submitted_by')
+      .notNull()
+      .references(() => users.id),
+    amountPaise: paise('amount_paise').notNull(),
+    paymentDate: date('payment_date', { mode: 'string' }).notNull(),
+    paymentMode: varchar('payment_mode', { length: 40 }).notNull(),
+    utrReference: varchar('utr_reference', { length: 120 }).notNull(),
+    invoiceReference: varchar('invoice_reference', { length: 120 }).notNull(),
+    evidenceStorageKey: text('evidence_storage_key').notNull(),
+    status: bookingPaymentProofStatusEnum('status').notNull().default('PENDING'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    reviewedAt: timestamptz('reviewed_at'),
+    rejectionReason: text('rejection_reason'),
+    settlementLedgerEntryId: uuid('settlement_ledger_entry_id').references(
+      () => commissionLedgerEntries.id,
+    ),
+    idempotencyKey: varchar('idempotency_key', { length: 128 }).notNull().unique(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    check('chk_payment_proof_amount_positive', sql`${table.amountPaise} > 0`),
+    check(
+      'chk_payment_proof_review_state',
+      sql`(
+        (${table.status} = 'PENDING' AND ${table.reviewedBy} IS NULL AND ${table.reviewedAt} IS NULL AND ${table.rejectionReason} IS NULL AND ${table.settlementLedgerEntryId} IS NULL)
+        OR (${table.status} = 'APPROVED' AND ${table.reviewedBy} IS NOT NULL AND ${table.reviewedAt} IS NOT NULL AND ${table.rejectionReason} IS NULL AND ${table.settlementLedgerEntryId} IS NOT NULL)
+        OR (${table.status} = 'REJECTED' AND ${table.reviewedBy} IS NOT NULL AND ${table.reviewedAt} IS NOT NULL AND ${table.rejectionReason} IS NOT NULL AND ${table.settlementLedgerEntryId} IS NULL)
+      )`,
+    ),
+    uniqueIndex('uq_booking_payment_proof_utr_active')
+      .on(sql`UPPER(BTRIM(${table.utrReference}))`)
+      .where(sql`${table.status} <> 'REJECTED'`),
+    index('idx_booking_payment_proofs_booking').on(table.bookingId, table.createdAt.desc()),
+    index('idx_booking_payment_proofs_status').on(table.status, table.createdAt),
   ],
 );
 

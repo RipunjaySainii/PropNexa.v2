@@ -1,10 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ADMIN_ROLES,
   adminBookingListQuerySchema,
+  bookingPaymentProofListQuerySchema,
   cancelBookingSchema,
+  rejectPaymentProofSchema,
   type AdminBookingListQueryInput,
+  type BookingPaymentProofListQueryInput,
   type CancelBookingInput,
+  type RejectPaymentProofInput,
 } from '@propnexa/shared';
 import { RequireMfa } from '../../common/decorators/require-mfa.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -12,12 +17,16 @@ import { getRequestAuditMeta } from '../../common/http-request-meta';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { BookingsService } from './bookings.service';
+import { PaymentProofsService } from './payment-proofs.service';
 
 @Controller('admin/bookings')
 @Roles(...ADMIN_ROLES)
 @RequireMfa()
 export class AdminBookingsController {
-  constructor(private readonly bookingsService: BookingsService) {}
+  constructor(
+    private readonly bookingsService: BookingsService,
+    private readonly paymentProofsService: PaymentProofsService,
+  ) {}
 
   @Get()
   listBookings(
@@ -50,5 +59,66 @@ export class AdminBookingsController {
       body,
       getRequestAuditMeta(req),
     );
+  }
+
+  @Get(':id/payment-proofs')
+  listPaymentProofs(
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(bookingPaymentProofListQuerySchema))
+    query: BookingPaymentProofListQueryInput,
+  ) {
+    return this.paymentProofsService.listAdminProofs(id, query.status);
+  }
+
+  @Post(':id/payment-proofs/:proofId/approve')
+  @HttpCode(200)
+  approvePaymentProof(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('proofId') proofId: string,
+  ) {
+    return this.paymentProofsService.approveProof(
+      req.user!,
+      id,
+      proofId,
+      getRequestAuditMeta(req),
+    );
+  }
+
+  @Post(':id/payment-proofs/:proofId/reject')
+  @HttpCode(200)
+  rejectPaymentProof(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('proofId') proofId: string,
+    @Body(new ZodValidationPipe(rejectPaymentProofSchema)) body: RejectPaymentProofInput,
+  ) {
+    return this.paymentProofsService.rejectProof(
+      req.user!,
+      id,
+      proofId,
+      body,
+      getRequestAuditMeta(req),
+    );
+  }
+
+  @Get(':id/payment-proofs/:proofId/download')
+  async downloadPaymentProof(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Param('proofId') proofId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const result = await this.paymentProofsService.getProofForDownload(
+      req.user!,
+      id,
+      proofId,
+    );
+    const safeName = result.originalFilename.replace(/["\r\n]/g, '_');
+    res.setHeader('Content-Type', result.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(result.data);
   }
 }

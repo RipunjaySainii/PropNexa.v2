@@ -15,6 +15,7 @@ const EMERALD = new Set([
   'RESOLVED_UPHELD',
 ]);
 const AMBER = new Set([
+  'PENDING',
   'PENDING_REVIEW',
   'NEEDS_REUPLOAD',
   'LIMITED',

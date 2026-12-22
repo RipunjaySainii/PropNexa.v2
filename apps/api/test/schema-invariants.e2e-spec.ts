@@ -85,13 +85,13 @@ describe('Database schema and seed invariants (e2e)', () => {
     await pool.end();
   });
 
-  it('creates all 30 base tables, the summary view, the partial unique index and all 9 protection triggers', async () => {
+  it('creates all 31 base tables, the summary view, the partial unique index and all 9 protection triggers', async () => {
     const tableCount = await pool.query<{ count: number }>(
       `SELECT count(*)::int AS count
        FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
     );
-    expect(tableCount.rows[0].count).toBe(30);
+    expect(tableCount.rows[0].count).toBe(31);
 
     const views = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.views WHERE table_schema = 'public'`,
@@ -107,6 +107,17 @@ describe('Database schema and seed invariants (e2e)', () => {
     expect(index.rows[0].indexdef).toContain('WHERE');
     expect(index.rows[0].indexdef).toContain("'SUBMITTED'");
     expect(index.rows[0].indexdef).toContain("'DISPUTED'");
+
+    const proofUtrIndex = await pool.query<{ indexdef: string }>(
+      `SELECT indexdef FROM pg_indexes
+       WHERE schemaname = 'public' AND indexname = 'uq_booking_payment_proof_utr_active'`,
+    );
+    expect(proofUtrIndex.rowCount).toBe(1);
+    const proofUtrIndexDef = proofUtrIndex.rows[0].indexdef.toLowerCase();
+    expect(proofUtrIndexDef).toContain('create unique index');
+    expect(proofUtrIndexDef).toContain('upper(btrim((utr_reference)::text))');
+    expect(proofUtrIndexDef).toContain('where');
+    expect(proofUtrIndexDef).toContain("'rejected'");
 
     const triggers = await pool.query<{ tgname: string }>(
       `SELECT t.tgname
@@ -139,8 +150,8 @@ describe('Database schema and seed invariants (e2e)', () => {
     const drizzleTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((value) => value as PgTable);
-    expect(drizzleTables).toHaveLength(30);
-    expect(dbColumns.size).toBe(30);
+    expect(drizzleTables).toHaveLength(31);
+    expect(dbColumns.size).toBe(31);
     for (const table of drizzleTables) {
       const config = getTableConfig(table);
       const dbTableColumns = dbColumns.get(config.name);
@@ -169,8 +180,8 @@ describe('Database schema and seed invariants (e2e)', () => {
         drizzleEnums.push(value as { enumName: string; enumValues: readonly string[] });
       }
     }
-    expect(drizzleEnums).toHaveLength(26);
-    expect(dbEnums.size).toBe(26);
+    expect(drizzleEnums).toHaveLength(27);
+    expect(dbEnums.size).toBe(27);
     for (const enumDef of drizzleEnums) {
       expect(dbEnums.get(enumDef.enumName), `missing enum ${enumDef.enumName}`).toEqual([
         ...enumDef.enumValues,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw, Upload, X } from 'lucide-react';
 import {
   MANUAL_LEDGER_ENTRY_TYPES,
   type ManualLedgerEntryType,
@@ -20,13 +20,18 @@ import {
   signedPaiseFromRupeeInput,
 } from '@/lib/format';
 import type { LedgerEntryDto } from '@/lib/milestone4-types';
+import {
+  EVIDENCE_FILE_ACCEPT,
+  uploadEvidenceFile,
+  validateEvidenceFile,
+} from '@/lib/uploads';
 
 const ENTRY_TYPE_HINTS: Record<ManualLedgerEntryType, string> = {
   RECEIVED_FROM_BUILDER: 'Positive amount in PARTNER_RECEIVABLE (builder remitted commission).',
   TDS_DEDUCTION: 'Negative amount in TAX_DEDUCTION (reduces partner open balance).',
   GST_COMPONENT: 'Positive amount in PLATFORM_FEE (excluded from partner net balance).',
   PAID_TO_PARTNER:
-    'Negative amount in SETTLEMENT_OUTFLOW. Payment UTR reference and invoice reference are mandatory.',
+    'Negative amount in SETTLEMENT_OUTFLOW. Payment UTR reference, invoice reference and uploaded bank-transfer evidence are mandatory.',
   ADJUSTMENT: 'Signed non-zero amount in PARTNER_RECEIVABLE.',
 };
 
@@ -53,8 +58,8 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
   );
   const [invoiceReference, setInvoiceReference] = useState('');
   const [paymentUtrReference, setPaymentUtrReference] = useState('');
-  const [paymentEvidenceStorageKey, setPaymentEvidenceStorageKey] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [submitStage, setSubmitStage] = useState<'idle' | 'uploading' | 'appending'>('idle');
   const [error, setError] = useState<unknown>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -120,6 +125,19 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
         setLocalError('Invoice reference is mandatory for PAID_TO_PARTNER entries.');
         return;
       }
+      if (!evidenceFile) {
+        setLocalError(
+          'Upload bank-transfer evidence (PDF, JPG, PNG or WEBP up to 10 MB) for PAID_TO_PARTNER entries.',
+        );
+        return;
+      }
+    }
+    if (evidenceFile) {
+      const fileError = validateEvidenceFile(evidenceFile);
+      if (fileError) {
+        setLocalError(fileError);
+        return;
+      }
     }
     if (!reason.trim()) {
       setLocalError('Reason is mandatory.');
@@ -130,8 +148,14 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
       return;
     }
 
-    setSubmitting(true);
+    setSubmitStage(evidenceFile ? 'uploading' : 'appending');
     try {
+      let uploadedStorageKey: string | undefined;
+      if (evidenceFile) {
+        const upload = await uploadEvidenceFile(evidenceFile);
+        uploadedStorageKey = upload.storageKey;
+        setSubmitStage('appending');
+      }
       const created = await apiRequest<LedgerEntryDto>('/admin/ledger/entries', {
         method: 'POST',
         body: {
@@ -144,18 +168,18 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
           ...(paymentUtrReference.trim()
             ? { paymentUtrReference: paymentUtrReference.trim() }
             : {}),
-          ...(paymentEvidenceStorageKey.trim()
-            ? { paymentEvidenceStorageKey: paymentEvidenceStorageKey.trim() }
-            : {}),
+          ...(uploadedStorageKey ? { paymentEvidenceStorageKey: uploadedStorageKey } : {}),
         },
       });
       onCreated(created);
     } catch (err) {
       setError(err);
     } finally {
-      setSubmitting(false);
+      setSubmitStage('idle');
     }
   }
+
+  const submitting = submitStage !== 'idle';
 
   return (
     <div
@@ -171,8 +195,9 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
               Append manual ledger entry
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Ledger rows are append-only. A duplicate idempotency key is rejected with 409
-              IDEMPOTENCY_CONFLICT rather than updating the original row.
+              Ledger rows are persisted and append-only. A duplicate idempotency key is rejected
+              with 409 IDEMPOTENCY_CONFLICT rather than updating the original row. Evidence files
+              are uploaded privately before the entry is appended.
             </p>
           </div>
           <button
@@ -313,26 +338,43 @@ export function ManualEntryModal({ onClose, onCreated }: ManualEntryModalProps) 
 
           <div className="space-y-1.5">
             <Label htmlFor="manual-evidence" className="text-xs">
-              Payment evidence storage key (optional)
+              Bank-transfer evidence file
+              {entryType === 'PAID_TO_PARTNER' ? ' (mandatory)' : ' (optional)'} — PDF, JPG, PNG
+              or WEBP up to 10 MB
             </Label>
             <Input
               id="manual-evidence"
-              value={paymentEvidenceStorageKey}
-              onChange={(event) => setPaymentEvidenceStorageKey(event.target.value)}
-              placeholder="e.g. payouts/utr-proof.pdf"
-              maxLength={512}
+              type="file"
+              accept={EVIDENCE_FILE_ACCEPT}
+              onChange={(event) => setEvidenceFile(event.target.files?.[0] ?? null)}
             />
+            {evidenceFile ? (
+              <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Upload className="h-3 w-3" />
+                {evidenceFile.name} ({evidenceFile.type || 'unknown type'}) will be uploaded
+                privately before the entry is appended.
+              </p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Files upload through the private storage endpoint and are stored on the ledger row
+                as a server-generated storage key; raw storage-key text is not accepted here.
+              </p>
+            )}
           </div>
 
           {localError ? <p className="text-xs text-danger">{localError}</p> : null}
           {error ? <ApiErrorAlert error={error} /> : null}
 
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Appending entry…' : 'Append ledger entry'}
+              {submitStage === 'uploading'
+                ? 'Uploading evidence…'
+                : submitStage === 'appending'
+                  ? 'Appending entry…'
+                  : 'Append ledger entry'}
             </Button>
           </div>
         </form>

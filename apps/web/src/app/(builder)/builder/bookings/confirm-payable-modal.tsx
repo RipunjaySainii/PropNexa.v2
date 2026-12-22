@@ -1,14 +1,20 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { Upload, X } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { apiRequest } from '@/lib/api-client';
 import type { BookingDto } from '@/lib/milestone4-types';
+import {
+  EVIDENCE_FILE_ACCEPT,
+  uploadEvidenceFile,
+  validateEvidenceFile,
+} from '@/lib/uploads';
 
 interface ConfirmPayableModalProps {
   booking: BookingDto;
@@ -23,10 +29,11 @@ export function ConfirmPayableModal({
 }: ConfirmPayableModalProps) {
   const [paymentUtrReference, setPaymentUtrReference] = useState('');
   const [invoiceReference, setInvoiceReference] = useState('');
-  const [evidenceStorageKey, setEvidenceStorageKey] = useState('');
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [submitStage, setSubmitStage] = useState<'idle' | 'uploading' | 'recording'>('idle');
   const [error, setError] = useState<unknown>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -44,8 +51,24 @@ export function ConfirmPayableModal({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    setSubmitting(true);
+    setLocalError(null);
+
+    if (evidenceFile) {
+      const fileError = validateEvidenceFile(evidenceFile);
+      if (fileError) {
+        setLocalError(fileError);
+        return;
+      }
+    }
+
+    setSubmitStage(evidenceFile ? 'uploading' : 'recording');
     try {
+      let evidenceStorageKey: string | undefined;
+      if (evidenceFile) {
+        const upload = await uploadEvidenceFile(evidenceFile);
+        evidenceStorageKey = upload.storageKey;
+      }
+      setSubmitStage('recording');
       await apiRequest<{ ok: true; bookingId: string; bookingCode: string; status: string }>(
         `/builder/bookings/${booking.id}/confirm-payable`,
         {
@@ -55,22 +78,22 @@ export function ConfirmPayableModal({
               ? { paymentUtrReference: paymentUtrReference.trim() }
               : {}),
             ...(invoiceReference.trim() ? { invoiceReference: invoiceReference.trim() } : {}),
-            ...(evidenceStorageKey.trim()
-              ? { evidenceStorageKey: evidenceStorageKey.trim() }
-              : {}),
+            ...(evidenceStorageKey ? { evidenceStorageKey } : {}),
             ...(note.trim() ? { note: note.trim() } : {}),
           },
         },
       );
       onConfirmed(
-        `Payable confirmation recorded for ${booking.bookingCode}. Operations will see it on the audit trail; ledger entries remain append-only and are posted by PropNexa operations.`,
+        `Audit-only payable confirmation recorded for ${booking.bookingCode}. No payment proof, ledger entry or booking status was changed; Ops will see it on the audit trail. Use "Submit payment proof" when you need a persisted proof reviewed against the ledger.`,
       );
     } catch (err) {
       setError(err);
     } finally {
-      setSubmitting(false);
+      setSubmitStage('idle');
     }
   }
+
+  const busy = submitStage !== 'idle';
 
   return (
     <div
@@ -83,12 +106,12 @@ export function ConfirmPayableModal({
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
           <div>
             <h2 id="confirm-payable-title" className="text-lg font-semibold text-navy">
-              Confirm builder payable
+              Confirm builder payable (audit only)
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Record payout statement / UTR proof for booking{' '}
-              <span className="font-mono tabular-nums">{booking.bookingCode}</span>. This writes an
-              audit log entry and notifies the partner; it does not mutate ledger history.
+              Records an audit log entry and partner notification for booking{' '}
+              <span className="font-mono tabular-nums">{booking.bookingCode}</span>. This does not
+              create a persisted payment proof, mutate ledger history or change booking status.
             </p>
           </div>
           <button
@@ -102,10 +125,16 @@ export function ConfirmPayableModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+          <Alert variant="info" className="text-xs">
+            Audit only: ledger entries remain append-only and are posted by PropNexa operations.
+            For a persisted proof with UTR, amount and file that Ops can approve or reject, close
+            this dialog and choose <span className="font-medium">Submit payment proof</span>.
+          </Alert>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="payable-utr" className="text-xs">
-                Payment UTR reference
+                Payment UTR reference (optional)
               </Label>
               <Input
                 id="payable-utr"
@@ -117,7 +146,7 @@ export function ConfirmPayableModal({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="payable-invoice" className="text-xs">
-                Invoice reference
+                Invoice reference (optional)
               </Label>
               <Input
                 id="payable-invoice"
@@ -130,15 +159,25 @@ export function ConfirmPayableModal({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payable-evidence" className="text-xs">
-              Evidence storage key (optional)
+              Supporting file (optional; PDF, JPG, PNG or WEBP up to 10 MB)
             </Label>
             <Input
               id="payable-evidence"
-              value={evidenceStorageKey}
-              onChange={(event) => setEvidenceStorageKey(event.target.value)}
-              placeholder="e.g. payouts/transfer-proof.pdf"
-              maxLength={512}
+              type="file"
+              accept={EVIDENCE_FILE_ACCEPT}
+              onChange={(event) => setEvidenceFile(event.target.files?.[0] ?? null)}
             />
+            {evidenceFile ? (
+              <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Upload className="h-3 w-3" />
+                {evidenceFile.name} will be uploaded privately before recording the audit note.
+              </p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                Files are uploaded through the private storage endpoint and referenced by a
+                server-generated key.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="payable-note" className="text-xs">
@@ -154,14 +193,19 @@ export function ConfirmPayableModal({
             />
           </div>
 
+          {localError ? <p className="text-xs text-danger">{localError}</p> : null}
           {error ? <ApiErrorAlert error={error} /> : null}
 
           <div className="flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end">
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? 'Recording confirmation…' : 'Confirm payable'}
+            <Button type="submit" disabled={busy}>
+              {submitStage === 'uploading'
+                ? 'Uploading evidence…'
+                : submitStage === 'recording'
+                  ? 'Recording audit confirmation…'
+                  : 'Record audit confirmation'}
             </Button>
           </div>
         </form>

@@ -85,7 +85,15 @@ function mapException(exception: unknown): ErrorBody {
         return {
           status: HttpStatus.CONFLICT,
           code: 'IDEMPOTENCY_CONFLICT',
-          message: 'A ledger entry with this idempotency key already exists.',
+          message: 'A record with this idempotency key already exists.',
+          details: {},
+        };
+      }
+      if (constraint.includes('uq_booking_payment_proof_utr_active')) {
+        return {
+          status: HttpStatus.CONFLICT,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'An active payment proof with this UTR reference already exists.',
           details: {},
         };
       }

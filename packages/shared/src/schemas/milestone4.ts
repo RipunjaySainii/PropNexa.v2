@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  BOOKING_PAYMENT_PROOF_STATUSES,
   BOOKING_STATUSES,
   COMMISSION_ROUTES,
   LEDGER_BUCKETS,
@@ -91,6 +92,28 @@ export const confirmPayableSchema = z.strictObject({
 });
 export type ConfirmPayableInput = z.infer<typeof confirmPayableSchema>;
 
+export const paymentProofSubmitSchema = z.strictObject({
+  amountPaise: positivePaiseSchema,
+  paymentDate: dateOnlySchema,
+  paymentMode: z.string().trim().min(1, 'Payment mode is required').max(40),
+  utrReference: z.string().trim().min(1, 'UTR reference is required').max(120),
+  invoiceReference: z.string().trim().min(1, 'Invoice reference is required').max(120),
+  idempotencyKey: z.string().trim().min(1, 'Idempotency key is required').max(128),
+});
+export type PaymentProofSubmitInput = z.infer<typeof paymentProofSubmitSchema>;
+
+export const rejectPaymentProofSchema = z.strictObject({
+  reason: z.string().trim().min(1, 'Rejection reason is required').max(2000),
+});
+export type RejectPaymentProofInput = z.infer<typeof rejectPaymentProofSchema>;
+
+export const bookingPaymentProofListQuerySchema = z.strictObject({
+  status: emptyToUndefined(z.enum(BOOKING_PAYMENT_PROOF_STATUSES)),
+});
+export type BookingPaymentProofListQueryInput = z.infer<
+  typeof bookingPaymentProofListQuerySchema
+>;
+
 export const bookingListQuerySchema = z.strictObject({
   status: emptyToUndefined(z.enum(BOOKING_STATUSES)),
   search: emptyToUndefined(z.string().trim().max(200)),
@@ -153,6 +176,13 @@ export const manualLedgerEntrySchema = z
           code: 'custom',
           path: ['invoiceReference'],
           message: 'invoiceReference is mandatory for PAID_TO_PARTNER entries.',
+        });
+      }
+      if (!value.paymentEvidenceStorageKey) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['paymentEvidenceStorageKey'],
+          message: 'paymentEvidenceStorageKey is mandatory for PAID_TO_PARTNER entries.',
         });
       }
     }
