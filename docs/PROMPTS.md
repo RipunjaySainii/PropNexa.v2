@@ -1,4 +1,4 @@
-# PropNexa — 5 Phased Prompts for Antigravity (`PROMPTS.md`)
+# DealKarta — 5 Phased Prompts for Antigravity (`PROMPTS.md`)
 
 **How to use:** Drop `SPEC.md`, `API.md`, `PROMPTS.md`, and `db/schema.sql` into your empty `propnexa/` repo folder. Paste **one prompt at a time** into Antigravity. Do NOT move to the next prompt until the verification checklist passes cleanly.
 
@@ -18,7 +18,7 @@
 > 5. Implement the `auth` module per `docs/API.md`: partner registration, password hashing (`argon2`/`bcrypt`), OTP send/verify with rate limiting, short-lived JWT access token + rotating `HttpOnly` refresh cookie, and mandatory `otplib` TOTP MFA for `OPS_ADMIN` / `SUPER_ADMIN` (`mfa_verified` claim guard).
 > 6. Implement centralized `audit_logs` service and global exception filter emitting the exact error envelope from `docs/API.md`.
 > 7. Create the idempotent seed script (`pnpm db:seed`) described in Section 6 of `docs/SPEC.md` and print dev login credentials cleanly to stdout.
-> 8. Build a minimal `apps/web` shell with PropNexa tokens (`#10243A` navy, `#16A078` emerald, `#F5F7FA` bg, Inter font, `tabular-nums`), `/login`, `/register`, and `/admin/mfa`. Zero business logic in Next.js Server Actions.
+> 8. Build a minimal `apps/web` shell with DealKarta tokens (`#10243A` navy, `#16A078` emerald, `#F5F7FA` bg, Inter font, `tabular-nums`), `/login`, `/register`, and `/admin/mfa`. Zero business logic in Next.js Server Actions.
 >
 > **Do NOT build** public catalog pages, lead submission, builder portal, or commission ledger yet.
 >
@@ -58,7 +58,7 @@
 
 > Read `docs/SPEC.md` and `docs/API.md` again. Keep Milestones 1–2 passing.
 >
-> **Milestone 3 Goal:** Implement the core PropNexa marketplace loop — atomic lead registration with DPDP buyer consent OTP, immutable term snapshot, builder inbox/SLA/milestones, and disputes.
+> **Milestone 3 Goal:** Implement the core DealKarta marketplace loop — atomic lead registration with DPDP buyer consent OTP, immutable term snapshot, builder inbox/SLA/milestones, and disputes.
 >
 > **Tasks:**
 > 1. Backend modules: `leads`, `disputes`, `notifications` (in-app + console stub), and a lightweight SLA/protection expiry checker command/service.

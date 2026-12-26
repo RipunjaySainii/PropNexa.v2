@@ -1,5 +1,7 @@
+export * from './brand.js';
 export * from './money.js';
 export * from './phone.js';
+export * from './email.js';
 export * from './error-codes.js';
 export * from './enums.js';
 export * from './csv.js';

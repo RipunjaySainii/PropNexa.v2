@@ -10,9 +10,10 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import type {
-  AdminLeadListQueryInput,
-  AdminOverrideLeadInput,
+import {
+  BRAND,
+  type AdminLeadListQueryInput,
+  type AdminOverrideLeadInput,
 } from '@propnexa/shared';
 import { AppError } from '../../common/errors/app-error';
 import type { RequestAuditMeta } from '../../common/http-request-meta';
@@ -300,8 +301,8 @@ export class AdminLeadsService {
         {
           userId: lead.partnerUserId,
           templateKey: 'LEAD_STATUS_OVERRIDDEN',
-          title: `Lead ${lead.leadCode} status updated by PropNexa`,
-          body: `PropNexa operations changed lead ${lead.leadCode} from ${lead.status} to ${input.status}. Reason: ${input.reason}`,
+          title: `Lead ${lead.leadCode} status updated by ${BRAND.name}`,
+          body: `${BRAND.name} operations changed lead ${lead.leadCode} from ${lead.status} to ${input.status}. Reason: ${input.reason}`,
           payload: {
             leadId: lead.id,
             leadCode: lead.leadCode,

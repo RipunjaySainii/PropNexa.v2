@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 export const metadata: Metadata = {
   title: 'Commission policy',
   description:
-    'PropNexa commission routes, partner tiers, versioned mandates and append-only ledger principles.',
+    'DealKarta commission routes, partner tiers, versioned mandates and append-only ledger principles.',
 };
 
 const TIERS = [
@@ -26,7 +26,7 @@ export default function CommissionPolicyPage() {
         Commission policy
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        How PropNexa records commission mandates, partner tiers and projected shares.
+        How DealKarta records commission mandates, partner tiers and projected shares.
       </p>
 
       <Card className="mt-6">
@@ -55,7 +55,7 @@ export default function CommissionPolicyPage() {
               <div className="rounded-lg border border-border bg-background/60 p-4">
                 <h3 className="text-sm font-semibold text-navy">PLATFORM</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  The builder pays PropNexa, which retains its tier-adjusted share and pays the
+                  The builder pays DealKarta, which retains its tier-adjusted share and pays the
                   partner after receipt and verification under the applicable mandate terms.
                 </p>
               </div>
@@ -101,7 +101,7 @@ export default function CommissionPolicyPage() {
             <h2 className="text-base font-semibold text-navy">4. Mandate versioning</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Each project can have an active DIRECT mandate, a PLATFORM mandate, or both. When
-              terms change, PropNexa operations creates a new version inside a transaction: the
+              terms change, DealKarta operations creates a new version inside a transaction: the
               previous active row is closed with an effective end timestamp, its original rates
               remain untouched, and a new version becomes active. Existing snapshots never change
               when a later mandate version is created.

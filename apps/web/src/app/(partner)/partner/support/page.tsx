@@ -8,7 +8,7 @@ import { PartnerSupportClient } from './support-client';
 export const metadata: Metadata = {
   title: 'Partner support & disputes',
   description:
-    'Raise and track lead disputes and general support tickets from your PropNexa partner account.',
+    'Raise and track lead disputes and general support tickets from your DealKarta partner account.',
 };
 
 export default function PartnerSupportPage() {

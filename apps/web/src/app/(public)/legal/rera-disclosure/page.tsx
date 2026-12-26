@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 export const metadata: Metadata = {
   title: 'RERA & Order 108 disclosure',
   description:
-    'How PropNexa shows state-specific RERA registration details and Gujarat Order 108 advertising disclosures on project listings.',
+    'How DealKarta shows state-specific RERA registration details and Gujarat Order 108 advertising disclosures on project listings.',
 };
 
 const STATE_DISCLOSURE_RULES = [
@@ -52,7 +52,7 @@ export default function ReraDisclosurePage() {
         RERA &amp; Order 108 disclosure
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        PropNexa shows RERA details per the project&apos;s state rather than applying one national
+        DealKarta shows RERA details per the project&apos;s state rather than applying one national
         format. Gujarat projects follow the state&apos;s Order 108 advertising rules; Haryana,
         Delhi and Uttar Pradesh projects show the state RERA registration recorded for the project.
       </p>
@@ -69,7 +69,7 @@ export default function ReraDisclosurePage() {
               registration number as issued by the relevant state authority, the authority name,
               the registration validity date, whether the project is marked exempt, and an official
               state RERA portal link when one is available. Registration number formats differ by
-              state, so PropNexa does not impose a single hardcoded RERA pattern across Haryana,
+              state, so DealKarta does not impose a single hardcoded RERA pattern across Haryana,
               Delhi, Uttar Pradesh and Gujarat.
             </p>
           </section>
@@ -130,7 +130,7 @@ export default function ReraDisclosurePage() {
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Projects marked exempt from RERA registration show that exemption status instead of a
               registration card. Builders are responsible for keeping registration numbers,
-              authority details, validity dates and QR images accurate and current; PropNexa
+              authority details, validity dates and QR images accurate and current; DealKarta
               displays the recorded values and highlights when required details are missing.
             </p>
           </section>

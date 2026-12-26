@@ -57,6 +57,11 @@ if (legalDraftBanner !== 'true' && legalDraftBanner !== 'false') {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Brand assets are pre-rendered PNGs served from public/brand. Skipping the
+  // runtime optimizer keeps production next start/standalone image-free of sharp.
+  images: {
+    unoptimized: true,
+  },
   env: {
     NEXT_PUBLIC_SHOW_LEGAL_DRAFT_BANNER: legalDraftBanner,
   },

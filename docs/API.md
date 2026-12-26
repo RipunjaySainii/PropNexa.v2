@@ -1,4 +1,4 @@
-# PropNexa REST API Contract (`API.md`)
+# DealKarta REST API Contract (`API.md`)
 
 - **Base URL:** `/api/v1`
 - **Content-Type:** `application/json` (except multipart uploads & CSV exports)
@@ -34,15 +34,17 @@
 | HTTP | Code | Meaning |
 | :--- | :--- | :--- |
 | 400 | `VALIDATION_ERROR` | Payload failed schema validation |
-| 400 | `CONSENT_OTP_INVALID` | Buyer OTP missing, expired, wrong code, or phone mismatch |
+| 400 | `CONSENT_OTP_INVALID` | OTP missing, expired, wrong code, already consumed, or identity mismatch |
 | 400 | `RERA_REQUIRED` | Cannot submit/approve non-exempt project without RERA number |
 | 401 | `UNAUTHORIZED` | Missing/expired access token |
 | 401 | `MFA_REQUIRED` | Admin account must complete TOTP verification |
+| 403 | `EMAIL_VERIFICATION_REQUIRED` | Correct password supplied, but the account email is not verified yet |
 | 403 | `FORBIDDEN_ROLE` | Role cannot invoke this endpoint |
 | 403 | `CROSS_TENANT_FORBIDDEN` | Resource belongs to another partner or builder |
 | 403 | `PARTNER_KYC_REQUIRED` | Partner must be `APPROVED` to view commissions or submit leads |
 | 404 | `NOT_FOUND` | Resource missing (return 404 instead of leaking foreign IDs where appropriate) |
 | 409 | `DUPLICATE_ACTIVE_LEAD` | Active lead already exists for `(project_id, buyer_phone_hash)` |
+| 409 | `EMAIL_ALREADY_REGISTERED` | A partner account already exists for this email address |
 | 409 | `INVALID_STATE_TRANSITION` | Requested status change is forbidden by state machine |
 | 409 | `IMMUTABLE_RESOURCE` | Attempted edit/delete on snapshot, locked booking, or ledger row |
 | 409 | `IDEMPOTENCY_CONFLICT` | Ledger write attempted with duplicate `idempotency_key` |
@@ -85,15 +87,15 @@ Roles:
 ## 3. Endpoints
 
 ### 3.1 Auth & MFA (`/auth`)
-- `POST /auth/register/partner` — Register freelancer / consultant / dealer. Sends signup OTP. Body: `{ fullName, phone, email?, password, partnerKind, primaryCityId }`. Role is assigned server-side; admin roles can never self-register.
-- `POST /auth/otp/send` — Rate-limited (max 3/10 min per phone). Body: `{ phone, purpose: "SIGNUP" | "LOGIN" }`.
-- `POST /auth/otp/verify` — Verifies OTP challenge. Returns `{ accessToken, user }` + sets `HttpOnly; Secure; SameSite=Lax` refresh cookie.
-- `POST /auth/login` — Email/phone + password login. If admin and `totp_enabled = true`, returns `{ mfaRequired: true, tempMfaToken }`; otherwise issues access + refresh tokens.
-- `POST /auth/mfa/enroll` — Authenticated admin generates TOTP secret + QR URI (`otplib`).
-- `POST /auth/mfa/verify` — Verifies 6-digit TOTP code using `tempMfaToken` (or enrollment token), returns full admin `accessToken` containing `mfa_verified: true`.
-- `POST /auth/refresh` — Rotates refresh token cookie and issues new access token.
-- `POST /auth/logout` — Revokes current `refresh_sessions` row and clears cookie.
-- `GET /auth/me` — Current user, role, KYC status (if partner), builder memberships (if builder), MFA state.
+- `POST /auth/register/partner` - Register freelancer / consultant / dealer. Body: `{ fullName, phone, email, password, partnerKind, primaryCityId }`; `email` is required, trimmed, lowercased and must be unique (`409 EMAIL_ALREADY_REGISTERED` on duplicate; duplicate phone remains a validation error). Role is assigned server-side; admin roles can never self-register. Creates the account as `PENDING_VERIFICATION` with `email_verified_at = NULL`, sends a `SIGNUP` Email OTP (6 digits, 10 min TTL, max 5 attempts), and returns `{ userId, phoneE164, maskedEmail, otp: { challengeId, expiresAt, channel: "EMAIL" } }` (never the OTP code). Password login is blocked with `403 EMAIL_VERIFICATION_REQUIRED` until the email is verified.
+- `POST /auth/otp/send` - Rate-limited (route throttle plus max 3/10 min per phone/email) and audited (`OTP_SENT` for phone, `EMAIL_OTP_SENT` with masked email for email). Accepts either the backward-compatible phone body `{ phone, purpose }` / `{ channel: "PHONE", phone, purpose }` or `{ channel: "EMAIL", email, purpose }`, where `purpose` is `"SIGNUP" | "LOGIN"` only (`"BUYER_CONSENT"` is rejected; phone buyer consent uses `/partner/leads/consent-otp`). Mixed phone+email payloads are rejected. Email sends return `{ challengeId, expiresAt, maskedEmail }`. For email `LOGIN`, the response is enumeration-safe and identical for unknown, suspended or deleted accounts (no challenge inserted and no email sent); active and `PENDING_VERIFICATION` accounts receive a code. Email OTPs reuse `PHONE_HASH_PEPPER` and are stored only as hashes.
+- `POST /auth/otp/verify` - Verifies an OTP challenge atomically (`FOR UPDATE`, marks `verified_at`, never replays consumed codes). Accepts the same phone/email union as `/auth/otp/send` plus `code` (`{ channel: "EMAIL", email, purpose, code }`). Email verification sets `users.email_verified_at = COALESCE(email_verified_at, NOW())`; `SIGNUP` activates `PENDING_VERIFICATION -> ACTIVE` and issues a session, and `LOGIN` verification also activates a `PENDING_VERIFICATION` account (suspended/deleted accounts are never activated). Admin accounts (`OPS_ADMIN`/`SUPER_ADMIN`) never receive a session here: they get the same TOTP MFA challenge/enrollment-required response as password login. Non-admin verification returns `{ accessToken, user }` and sets the `HttpOnly; Secure; SameSite=Lax` refresh cookie; audited as `EMAIL_OTP_VERIFIED` with masked email only.
+- `POST /auth/login` - Email/phone + password login. Password is verified first; if the password is correct but the account has an email with `email_verified_at IS NULL`, returns `403 EMAIL_VERIFICATION_REQUIRED` (details include `email` and `maskedEmail`) so the client can send a verification code. Suspended/inactive account checks and admin TOTP flow are unchanged: if admin and `totp_enabled = true`, returns `{ mfaRequired: true, tempMfaToken }`; otherwise issues access + refresh tokens.
+- `POST /auth/mfa/enroll` - Authenticated admin generates TOTP secret + QR URI (`otplib`).
+- `POST /auth/mfa/verify` - Verifies 6-digit TOTP code using `tempMfaToken` (or enrollment token), returns full admin `accessToken` containing `mfa_verified: true`.
+- `POST /auth/refresh` - Rotates refresh token cookie and issues new access token.
+- `POST /auth/logout` - Revokes current `refresh_sessions` row and clears cookie.
+- `GET /auth/me` - Current user, role, KYC status (if partner), builder memberships (if builder), MFA state.
 
 ### 3.2 Public Catalog & Inquiries (`/public`) — SEO Safe, Commercials Stripped
 - `GET /public/reference` — Active regions, cities, states (incl. RERA portal URLs), active property categories, active languages.

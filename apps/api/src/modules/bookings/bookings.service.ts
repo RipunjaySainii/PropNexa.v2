@@ -14,6 +14,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import {
+  BRAND,
   csvRangeFilename,
   paiseToInrString,
   resolveExportDateRange,
@@ -386,7 +387,7 @@ export class BookingsService {
           userId: lead.partnerUserId,
           templateKey: 'BOOKING_SUBMITTED',
           title: `Booking ${booking.bookingCode} submitted`,
-          body: `Builder recorded booking ${booking.bookingCode} for lead ${lead.leadCode}. It is pending PropNexa operations verification.`,
+          body: `Builder recorded booking ${booking.bookingCode} for lead ${lead.leadCode}. It is pending ${BRAND.name} operations verification.`,
           payload: {
             bookingId: booking.id,
             bookingCode: booking.bookingCode,
@@ -644,7 +645,7 @@ export class BookingsService {
     ]);
     const csv = serializeCsv(headers, csvRows);
     const filename = csvRangeFilename(
-      'propnexa-agency-booking-transactions',
+      `${BRAND.slug}-agency-booking-transactions`,
       range.from,
       range.to,
     );

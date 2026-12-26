@@ -40,6 +40,7 @@ COPY --from=build /app/apps/web/next.config.ts ./apps/web/next.config.ts
 COPY --from=build /app/apps/web/tsconfig.json ./apps/web/tsconfig.json
 COPY --from=build /app/apps/web/next-env.d.ts ./apps/web/next-env.d.ts
 COPY --from=build /app/apps/web/.next ./apps/web/.next
+COPY --from=build /app/apps/web/public ./apps/web/public
 COPY --from=build /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 

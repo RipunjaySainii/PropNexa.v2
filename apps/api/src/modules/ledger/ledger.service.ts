@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
 import {
+  BRAND,
   buildSimplePdfReport,
   contentDispositionAttachment,
   csvRangeFilename,
@@ -371,7 +372,7 @@ export class LedgerService {
     });
     const csv = serializeCsv(headers, csvRows);
     const date = new Date().toISOString().slice(0, 10);
-    const filename = `propnexa-commission-statement-${date}.csv`;
+    const filename = `${BRAND.slug}-commission-statement-${date}.csv`;
     await this.audit.log({
       actorUserId: partner.userId,
       actorRole: partner.role,
@@ -489,7 +490,7 @@ export class LedgerService {
       ] as const;
     });
     const csv = serializeCsv(headers, csvRows);
-    const filename = csvRangeFilename('propnexa-ledger-gst-summary', range.from, range.to);
+    const filename = csvRangeFilename(`${BRAND.slug}-ledger-gst-summary`, range.from, range.to);
     await this.audit.log({
       actorUserId: admin.userId,
       actorRole: admin.role,
@@ -523,10 +524,10 @@ export class LedgerService {
 
     const generatedAt = new Date().toISOString();
     const date = generatedAt.slice(0, 10);
-    const filename = `propnexa-commission-statement-${date}.pdf`;
+    const filename = `${BRAND.slug}-commission-statement-${date}.pdf`;
 
     const pdfBytes = buildSimplePdfReport({
-      title: 'PropNexa Partner Commission Statement',
+      title: `${BRAND.name} Partner Commission Statement`,
       subtitle: 'Append-only ledger statement (all amounts in INR)',
       metadataLines: [
         `Partner User ID: ${partner.userId}`,
@@ -589,10 +590,10 @@ export class LedgerService {
     const range = resolveExportDateRange({ from: query.from, to: query.to });
     const rows = await this.fetchAdminLedgerGstRows(range);
     const generatedAt = new Date().toISOString();
-    const filename = `propnexa-ledger-gst-summary-${range.from}-to-${range.to}.pdf`;
+    const filename = `${BRAND.slug}-ledger-gst-summary-${range.from}-to-${range.to}.pdf`;
 
     const pdfBytes = buildSimplePdfReport({
-      title: 'PropNexa Admin Ledger & GST/TDS Summary',
+      title: `${BRAND.name} Admin Ledger & GST/TDS Summary`,
       subtitle: `Period: ${range.from} to ${range.to} (UTC)`,
       metadataLines: [
         `Exported By: ${admin.userId} (${admin.role})`,

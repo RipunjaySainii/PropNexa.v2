@@ -96,7 +96,7 @@ export function BuilderBookingsClient() {
         booking.ledgerEntries?.[0]
           ? ` (${formatInrFromPaise(booking.ledgerEntries[0].amountPaise)})`
           : ''
-      }. It now awaits PropNexa operations verification.`,
+      }. It now awaits DealKarta operations verification.`,
     );
     bookingsState.reload();
     leadsState.reload();

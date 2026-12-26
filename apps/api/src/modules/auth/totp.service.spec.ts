@@ -11,7 +11,7 @@ describe('TotpService', () => {
 
     const uri = service.buildUri('super.admin@seeded.propnexa.local', secret);
     expect(uri.startsWith('otpauth://totp/')).toBe(true);
-    expect(uri).toContain('PropNexa');
+    expect(uri).toContain('DealKarta');
     expect(uri).toContain(`secret=${secret}`);
   });
 

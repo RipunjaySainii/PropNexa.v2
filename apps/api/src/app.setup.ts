@@ -46,8 +46,8 @@ export function configureApp(app: INestApplication): void {
 
   if (!config.isProduction) {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('PropNexa API')
-      .setDescription('PropNexa real estate partner marketplace API')
+      .setTitle(`${config.brandName} API`)
+      .setDescription(`${config.brandName} real estate partner marketplace API`)
       .setVersion('0.1.0')
       .addBearerAuth()
       .build();

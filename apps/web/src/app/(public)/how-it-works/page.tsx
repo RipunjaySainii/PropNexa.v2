@@ -13,14 +13,14 @@ import {
 export const metadata: Metadata = {
   title: 'How it works',
   description:
-    'Understand how PropNexa connects verified partners, builders and projects through KYC review, RERA checks and versioned commission mandates.',
+    'Understand how DealKarta connects verified partners, builders and projects through KYC review, RERA checks and versioned commission mandates.',
 };
 
 const PARTNER_STEPS = [
   {
     title: 'Register free as a partner',
     description:
-      'Create an account as a freelancer, property consultant or dealer/agency admin. Verify your phone with OTP and choose your primary city.',
+      'Create an account as a freelancer, property consultant or dealer/agency admin. Verify your email with an OTP and choose your primary city.',
   },
   {
     title: 'Complete your profile and KYC',
@@ -30,7 +30,7 @@ const PARTNER_STEPS = [
   {
     title: 'Get approved by operations',
     description:
-      'PropNexa operations reviews your documents and profile. Once KYC status is APPROVED, commercial project terms become visible.',
+      'DealKarta operations reviews your documents and profile. Once KYC status is APPROVED, commercial project terms become visible.',
   },
   {
     title: 'Review live projects and routes',
@@ -43,7 +43,7 @@ const BUILDER_STEPS = [
   {
     title: 'Builder onboarding',
     description:
-      'Builder accounts are provisioned by PropNexa operations and linked to your company through builder membership.',
+      'Builder accounts are provisioned by DealKarta operations and linked to your company through builder membership.',
   },
   {
     title: 'Create project draft',
@@ -58,7 +58,7 @@ const BUILDER_STEPS = [
   {
     title: 'Go live with versioned mandates',
     description:
-      'Once approved, the project is published to the live catalog. Commission mandate versions are managed by PropNexa operations without rewriting prior versions.',
+      'Once approved, the project is published to the live catalog. Commission mandate versions are managed by DealKarta operations without rewriting prior versions.',
   },
 ];
 
@@ -67,10 +67,10 @@ export default function HowItWorksPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
-          How PropNexa works
+          How DealKarta works
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          PropNexa separates onboarding, project publication and commercial terms so partners and
+          DealKarta separates onboarding, project publication and commercial terms so partners and
           builders always know which stage they are in and what has been approved.
         </p>
       </div>
@@ -182,7 +182,7 @@ export default function HowItWorksPage() {
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-navy">State-wise RERA and Gujarat Order 108</h3>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              PropNexa does not apply one registration-number format across states. Authority
+              DealKarta does not apply one registration-number format across states. Authority
               names and portal links come from each state&apos;s configuration. Gujarat projects
               display a RERA short code and, when uploaded, a QR code card on the project page.
             </p>

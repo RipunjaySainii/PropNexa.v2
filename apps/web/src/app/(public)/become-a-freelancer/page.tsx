@@ -14,7 +14,7 @@ import {
 export const metadata: Metadata = {
   title: 'Become a freelancer',
   description:
-    'Register free as a PropNexa freelancer partner, complete KYC review and explore live projects with transparent commission mandates.',
+    'Register free as a DealKarta freelancer partner, complete KYC review and explore live projects with transparent commission mandates.',
 };
 
 const POINTS = [
@@ -40,10 +40,10 @@ export default function BecomeAFreelancerPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
-          Become a PropNexa freelancer
+          Become a DealKarta freelancer
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Bring your network and clients onto a structured real estate marketplace. PropNexa keeps
+          Bring your network and clients onto a structured real estate marketplace. DealKarta keeps
           project details, RERA disclosure and commission terms in one transparent place.
         </p>
       </div>
@@ -73,7 +73,7 @@ export default function BecomeAFreelancerPage() {
             <CardHeader>
               <CardTitle className="text-base">Ready to create your account?</CardTitle>
               <CardDescription>
-                Registration takes a few minutes with phone OTP verification.
+                Registration takes a few minutes with email OTP verification.
               </CardDescription>
             </CardHeader>
             <CardContent>

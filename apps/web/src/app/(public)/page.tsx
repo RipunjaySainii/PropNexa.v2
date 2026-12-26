@@ -20,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { fetchPublicApi } from '@/lib/public-api';
 import { fetchReference } from '@/lib/reference';
 
@@ -27,10 +28,9 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'PropNexa — Your Network. Your Clients. Your Commission.',
+    absolute: `${BRAND_NAME} — ${BRAND_TAGLINE}`,
   },
-  description:
-    'Discover live residential, commercial and plotted projects on PropNexa. Verified partners, state-aware RERA disclosure and transparent, mandate-backed commission terms.',
+  description: `Discover live residential, commercial and plotted projects on ${BRAND_NAME}. Verified partners, state-aware RERA disclosure and transparent, mandate-backed commission terms.`,
   alternates: { canonical: '/' },
 };
 
@@ -65,7 +65,7 @@ const STEPS = [
   {
     title: 'Create your free account',
     description:
-      'Freelancers, consultants and dealers register with phone OTP and select their primary city.',
+      'Freelancers, consultants and dealers register with email OTP verification and select their primary city.',
   },
   {
     title: 'Complete KYC review',
@@ -111,12 +111,12 @@ export default async function HomePage() {
               Your Real Estate Business Starts Here.
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              PropNexa brings verified partners, builders and platform operations onto one
+              {BRAND_NAME} brings verified partners, builders and platform operations onto one
               transparent marketplace. Discover live projects, review clear mandate-backed
               commission routes and manage approvals in role-scoped portals.
             </p>
             <p className="mt-2 text-sm font-medium text-emerald">
-              Your Network. Your Clients. Your Commission.
+              {BRAND_TAGLINE}
             </p>
           </div>
 
@@ -269,10 +269,10 @@ export default async function HomePage() {
                 {totalLive !== undefined ? (
                   <>
                     <span className="tabular-nums">{totalLive}</span> live{' '}
-                    {totalLive === 1 ? 'project' : 'projects'} currently published on PropNexa.
+                    {totalLive === 1 ? 'project' : 'projects'} currently published on DealKarta.
                   </>
                 ) : (
-                  'Approved projects currently published on PropNexa.'
+                  'Approved projects currently published on DealKarta.'
                 )}
               </p>
             </div>
@@ -292,7 +292,7 @@ export default async function HomePage() {
                   The live project catalog is temporarily unavailable.
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Please try again shortly or review how PropNexa works in the meantime.
+                  Please try again shortly or review how DealKarta works in the meantime.
                 </p>
                 <div className="mt-4">
                   <Link href="/how-it-works" className={buttonVariants({ variant: 'outline' })}>

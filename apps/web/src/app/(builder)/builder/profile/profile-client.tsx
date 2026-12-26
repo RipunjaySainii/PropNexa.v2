@@ -154,7 +154,7 @@ export function BuilderProfileClient() {
           </CardTitle>
           <CardDescription>
             These fields are the allowlisted profile attributes a builder account may edit.
-            Verification status and agreement records are managed by PropNexa operations.
+            Verification status and agreement records are managed by DealKarta operations.
           </CardDescription>
         </CardHeader>
         <CardContent>

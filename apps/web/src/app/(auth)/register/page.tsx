@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MapPin, MessageSquareText, UserPlus } from 'lucide-react';
-import type {
-  AuthTokenResponse,
-  LoginResponse,
-  MfaChallengeResponse,
-  RegisterPartnerInput,
-  RegisterPartnerResponse,
-  SendOtpResponse,
+import { ArrowLeft, MapPin } from 'lucide-react';
+import {
+  emailSchema,
+  type AuthTokenResponse,
+  type LoginResponse,
+  type MfaChallengeResponse,
+  type RegisterPartnerInput,
+  type RegisterPartnerResponse,
+  type SendEmailOtpResponse,
 } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { AuthErrorAlert } from '@/components/auth-error-alert';
 import { PrivacyPurposeNotice } from '@/components/privacy-purpose-notice';
 import { useAuth } from '@/components/auth-provider';
 import { Alert } from '@/components/ui/alert';
@@ -28,6 +31,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { apiRequest } from '@/lib/api-client';
+import { BRAND_LOGO_ALT } from '@/lib/brand';
+import {
+  formatOtpCountdown,
+  OTP_RESEND_COOLDOWN_SECONDS,
+  useNow,
+} from '@/lib/otp-countdown';
 
 interface ReferenceCity {
   id: string;
@@ -92,10 +101,22 @@ export default function RegisterPage() {
 
   const [pendingRegistration, setPendingRegistration] =
     useState<RegisterPartnerResponse | null>(null);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [otpExpiresAt, setOtpExpiresAt] = useState<string | null>(null);
+  const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const now = useNow(Boolean(pendingRegistration));
+  const expiryRemainingSeconds = otpExpiresAt
+    ? Math.max(0, Math.ceil((new Date(otpExpiresAt).getTime() - now) / 1000))
+    : 0;
+  const resendRemainingSeconds = resendAvailableAt
+    ? Math.max(0, Math.ceil((resendAvailableAt - now) / 1000))
+    : 0;
+  const codeExpired = Boolean(otpExpiresAt) && expiryRemainingSeconds <= 0;
 
   useEffect(() => {
     let active = true;
@@ -139,12 +160,18 @@ export default function RegisterPage() {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    const parsedEmail = emailSchema.safeParse(form.email);
+    if (!parsedEmail.success) {
+      setError(new Error(parsedEmail.error.issues[0]?.message ?? 'Enter a valid email address.'));
+      return;
+    }
     setSubmitting(true);
     try {
+      const email = parsedEmail.data;
       const payload: RegisterPartnerInput = {
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
-        email: form.email.trim() ? form.email.trim().toLowerCase() : undefined,
+        email,
         password: form.password,
         partnerKind: form.partnerKind,
         primaryCityId: form.primaryCityId,
@@ -155,8 +182,11 @@ export default function RegisterPage() {
         skipAuth: true,
       });
       setPendingRegistration(response);
+      setRegisteredEmail(email);
+      setOtpExpiresAt(response.otp.expiresAt);
+      setResendAvailableAt(Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000);
       setOtpCode('');
-      setNotice(`We sent a 6-digit signup code to ${response.phoneE164}.`);
+      setNotice(`We sent a 6-digit signup code to ${response.maskedEmail}.`);
     } catch (err) {
       setError(err);
     } finally {
@@ -166,7 +196,7 @@ export default function RegisterPage() {
 
   async function handleVerifyOtp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pendingRegistration) return;
+    if (!pendingRegistration || !registeredEmail) return;
     setError(null);
     setNotice(null);
     setVerifying(true);
@@ -174,7 +204,8 @@ export default function RegisterPage() {
       const result = await apiRequest<LoginResponse>('/auth/otp/verify', {
         method: 'POST',
         body: {
-          phone: pendingRegistration.phoneE164,
+          channel: 'EMAIL',
+          email: registeredEmail,
           purpose: 'SIGNUP',
           code: otpCode,
         },
@@ -200,19 +231,20 @@ export default function RegisterPage() {
   }
 
   async function handleResendOtp() {
-    if (!pendingRegistration) return;
+    if (!pendingRegistration || !registeredEmail) return;
     setError(null);
     setNotice(null);
     setResending(true);
     try {
-      const response = await apiRequest<SendOtpResponse>('/auth/otp/send', {
+      const response = await apiRequest<SendEmailOtpResponse>('/auth/otp/send', {
         method: 'POST',
-        body: { phone: pendingRegistration.phoneE164, purpose: 'SIGNUP' },
+        body: { channel: 'EMAIL', email: registeredEmail, purpose: 'SIGNUP' },
         skipAuth: true,
       });
-      setNotice(
-        `A new code was sent. It expires at ${new Date(response.expiresAt).toLocaleTimeString()}.`,
-      );
+      setOtpExpiresAt(response.expiresAt);
+      setResendAvailableAt(Date.now() + OTP_RESEND_COOLDOWN_SECONDS * 1000);
+      setOtpCode('');
+      setNotice(`A new 6-digit code was sent to ${response.maskedEmail}.`);
     } catch (err) {
       setError(err);
     } finally {
@@ -222,6 +254,9 @@ export default function RegisterPage() {
 
   function resetToForm() {
     setPendingRegistration(null);
+    setRegisteredEmail('');
+    setOtpExpiresAt(null);
+    setResendAvailableAt(null);
     setOtpCode('');
     setError(null);
     setNotice(null);
@@ -232,12 +267,12 @@ export default function RegisterPage() {
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-10 sm:px-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
-            Verify your phone
+            Verify your email
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Enter the 6-digit signup code sent to{' '}
-            <span className="font-mono font-medium text-navy tabular-nums">
-              {pendingRegistration.phoneE164}
+            <span className="break-all font-mono font-medium text-navy tabular-nums">
+              {pendingRegistration.maskedEmail}
             </span>
             .
           </p>
@@ -245,18 +280,39 @@ export default function RegisterPage() {
 
         <Card>
           <CardHeader>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald/10 text-emerald">
-              <MessageSquareText className="h-5 w-5" />
-            </span>
-            <CardTitle>Signup OTP</CardTitle>
+            <Image
+              src="/brand/dealkarta-logo-full.png"
+              alt={BRAND_LOGO_ALT}
+              width={160}
+              height={120}
+              loading="eager"
+              className="h-auto w-[160px] object-contain"
+            />
+            <CardTitle>Email verification code</CardTitle>
             <CardDescription>
-              Codes expire after 10 minutes and allow up to 5 verification attempts.
+              Codes expire after{' '}
+              <span className="tabular-nums">10</span> minutes and allow up to{' '}
+              <span className="tabular-nums">5</span> verification attempts.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
               {notice ? <Alert variant="success">{notice}</Alert> : null}
-              {error ? <ApiErrorAlert error={error} /> : null}
+              {error ? <AuthErrorAlert error={error} /> : null}
+
+              {codeExpired ? (
+                <Alert variant="warning">
+                  This code has expired. Request a new code to continue.
+                </Alert>
+              ) : otpExpiresAt ? (
+                <p className="text-xs text-muted-foreground">
+                  Code expires in{' '}
+                  <span className="font-mono font-medium text-navy tabular-nums">
+                    {formatOtpCountdown(expiryRemainingSeconds)}
+                  </span>
+                  .
+                </p>
+              ) : null}
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="otp-code">6-digit code</Label>
@@ -276,7 +332,7 @@ export default function RegisterPage() {
                   className="text-center font-mono text-lg tracking-[0.4em] tabular-nums"
                 />
                 <PrivacyPurposeNotice
-                  purpose="This one-time code verifies your phone number and completes partner account activation."
+                  purpose="This one-time code verifies your email address and completes partner account activation."
                   className="mt-1"
                 />
               </div>
@@ -295,10 +351,15 @@ export default function RegisterPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={resending}
+                  className="tabular-nums"
+                  disabled={resending || resendRemainingSeconds > 0}
                   onClick={() => void handleResendOtp()}
                 >
-                  {resending ? 'Sending…' : 'Resend code'}
+                  {resending
+                    ? 'Sending…'
+                    : resendRemainingSeconds > 0
+                      ? `Resend in ${formatOtpCountdown(resendRemainingSeconds)}`
+                      : 'Resend code'}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={resetToForm}>
                   <ArrowLeft className="h-4 w-4" />
@@ -333,12 +394,18 @@ export default function RegisterPage() {
 
       <Card>
         <CardHeader>
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald/10 text-emerald">
-            <UserPlus className="h-5 w-5" />
-          </span>
+          <Image
+            src="/brand/dealkarta-logo-full.png"
+            alt={BRAND_LOGO_ALT}
+            width={160}
+            height={120}
+            loading="eager"
+            className="h-auto w-[160px] object-contain"
+          />
           <CardTitle>Partner details</CardTitle>
           <CardDescription>
-            All fields except email are required. Phone numbers use E.164 format.
+            All fields are required. We&apos;ll email you a 6-digit code to verify your account.
+            Phone numbers use E.164 format.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -366,7 +433,7 @@ export default function RegisterPage() {
             </Alert>
           ) : reference ? (
             <form onSubmit={handleRegister} className="flex flex-col gap-4">
-              {error ? <ApiErrorAlert error={error} /> : null}
+              {error ? <AuthErrorAlert error={error} /> : null}
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -404,25 +471,27 @@ export default function RegisterPage() {
                       setForm((prev) => ({ ...prev, phone: event.target.value }))
                     }
                   />
-                  <PrivacyPurposeNotice purpose="We use your phone number to create and verify your partner account and to secure sign-in and OTP delivery." />
+                  <PrivacyPurposeNotice purpose="We use your phone number to create your partner account and to support sign-in and optional phone OTP delivery." />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="email">
-                    Email <span className="font-normal text-muted-foreground">(optional)</span>
-                  </Label>
+                  <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
                     name="email"
                     type="email"
                     autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     placeholder="name@example.com"
+                    required
                     maxLength={320}
                     value={form.email}
                     onChange={(event) =>
                       setForm((prev) => ({ ...prev, email: event.target.value }))
                     }
                   />
+                  <PrivacyPurposeNotice purpose="We use your email address to verify your partner account and to send secure sign-in codes." />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
@@ -502,13 +571,13 @@ export default function RegisterPage() {
               </div>
 
               <Alert variant="info">
-                After OTP verification your account becomes active. KYC review is performed by
-                PropNexa operations; seeded or new partner accounts start as{' '}
+                After email OTP verification your account becomes active. KYC review is performed
+                by DealKarta operations; seeded or new partner accounts start as{' '}
                 <span className="font-mono text-xs">NOT_SUBMITTED</span>.
               </Alert>
 
               <Button type="submit" variant="accent" disabled={submitting} className="w-full">
-                {submitting ? 'Creating account…' : 'Create account and send OTP'}
+                {submitting ? 'Creating account…' : 'Create account and send email code'}
               </Button>
             </form>
           ) : null}

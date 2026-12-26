@@ -38,6 +38,53 @@ describe('token hashing helpers', () => {
     expect(hashOtpCode({ ...input, phoneE164: '+919900000022' })).not.toBe(hash);
   });
 
+  it('hashes email OTPs in a separate lowercase namespace and rejects ambiguous input', () => {
+    const pepper = 'pepper-value-at-least-32-characters-long';
+    const emailHash = hashOtpCode({
+      pepper,
+      purpose: 'LOGIN',
+      email: '  Partner@Example.COM ',
+      code: '123456',
+    });
+    expect(emailHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(emailHash).toBe(
+      hashOtpCode({
+        pepper,
+        purpose: 'LOGIN',
+        email: 'partner@example.com',
+        code: '123456',
+      }),
+    );
+    expect(emailHash).toBe(
+      crypto
+        .createHmac('sha256', pepper)
+        .update('otp:LOGIN:email:partner@example.com:123456')
+        .digest('hex'),
+    );
+    expect(
+      hashOtpCode({ pepper, purpose: 'LOGIN', email: 'partner@example.com', code: '123456' }),
+    ).not.toBe(
+      hashOtpCode({
+        pepper,
+        purpose: 'LOGIN',
+        phoneE164: 'partner@example.com',
+        code: '123456',
+      }),
+    );
+    expect(() => hashOtpCode({ pepper, purpose: 'LOGIN', code: '123456' })).toThrow(
+      /exactly one/,
+    );
+    expect(() =>
+      hashOtpCode({
+        pepper,
+        purpose: 'LOGIN',
+        phoneE164: '+919876543210',
+        email: 'partner@example.com',
+        code: '123456',
+      }),
+    ).toThrow(/exactly one/);
+  });
+
   it('hashes buyer phone numbers with the pepper', () => {
     const hash = hashBuyerPhone('+919810000001', 'pepper-value-at-least-32-characters-long');
     expect(hash).toMatch(/^[0-9a-f]{64}$/);

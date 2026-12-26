@@ -44,17 +44,17 @@ describe('CSV serializer', () => {
   });
 
   it('builds safe attachment filenames without CRLF or path traversal', () => {
-    expect(sanitizeCsvFilename('propnexa-commission-statement-2026-12-24.csv')).toBe(
-      'propnexa-commission-statement-2026-12-24.csv',
+    expect(sanitizeCsvFilename('dealkarta-commission-statement-2026-12-24.csv')).toBe(
+      'dealkarta-commission-statement-2026-12-24.csv',
     );
     expect(sanitizeCsvFilename('../../evil\r\nX-Injected: 1.csv')).toBe('evil-X-Injected-1.csv');
     expect(sanitizeCsvFilename('statement')).toBe('statement.csv');
-    expect(sanitizeCsvFilename('')).toBe('propnexa-export.csv');
+    expect(sanitizeCsvFilename('')).toBe('dealkarta-export.csv');
     expect(contentDispositionAttachment('q1 summary.csv')).toBe(
       'attachment; filename="q1-summary.csv"',
     );
-    expect(csvRangeFilename('propnexa-ledger-gst', '2026-10-01', '2026-12-31')).toBe(
-      'propnexa-ledger-gst-2026-10-01-to-2026-12-31.csv',
+    expect(csvRangeFilename('dealkarta-ledger-gst', '2026-10-01', '2026-12-31')).toBe(
+      'dealkarta-ledger-gst-2026-10-01-to-2026-12-31.csv',
     );
   });
 });

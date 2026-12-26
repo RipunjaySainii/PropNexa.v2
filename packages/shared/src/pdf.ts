@@ -1,3 +1,5 @@
+import { BRAND } from './brand.js';
+
 export interface PdfColumn {
   header: string;
   widthChars: number;
@@ -172,7 +174,7 @@ function renderPageStream(
   ops.push('0.45 0.50 0.58 rg');
   ops.push(`${MARGIN_X} 20 Td`);
   ops.push(
-    `(${escapePdfLiteral(`PropNexa Commission Statement - Page ${pageNumber} of ${totalPages}`)}) Tj`,
+    `(${escapePdfLiteral(`${BRAND.name} Commission Statement - Page ${pageNumber} of ${totalPages}`)}) Tj`,
   );
   ops.push('ET');
 

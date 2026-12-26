@@ -295,6 +295,7 @@ export const users = pgTable(
       .default('en')
       .references(() => languages.code),
     lastLoginAt: timestamptz('last_login_at'),
+    emailVerifiedAt: timestamptz('email_verified_at'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
@@ -327,7 +328,9 @@ export const otpChallenges = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     purpose: otpPurposeEnum('purpose').notNull(),
-    phoneE164: varchar('phone_e164', { length: 16 }).notNull(),
+    channel: varchar('channel', { length: 10 }).notNull().default('PHONE'),
+    phoneE164: varchar('phone_e164', { length: 16 }),
+    email: citext('email'),
     codeHash: char('code_hash', { length: 64 }).notNull(),
     contextRefType: varchar('context_ref_type', { length: 40 }),
     contextRefId: uuid('context_ref_id'),
@@ -338,7 +341,15 @@ export const otpChallenges = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (table) => [
-    check('chk_otp_phone_e164', sql`${table.phoneE164} ~ '^\\+[1-9][0-9]{7,14}$'`),
+    check('chk_otp_channel', sql`${table.channel} IN ('PHONE', 'EMAIL')`),
+    check(
+      'chk_otp_channel_identity',
+      sql`(${table.channel} = 'PHONE' AND ${table.phoneE164} IS NOT NULL AND ${table.phoneE164} ~ '^\\+[1-9][0-9]{7,14}$' AND ${table.email} IS NULL) OR (${table.channel} = 'EMAIL' AND ${table.email} IS NOT NULL AND ${table.phoneE164} IS NULL)`,
+    ),
+    check(
+      'chk_otp_buyer_consent_channel',
+      sql`${table.purpose} <> 'BUYER_CONSENT' OR ${table.channel} = 'PHONE'`,
+    ),
     check(
       'chk_otp_attempts',
       sql`${table.attemptsCount} >= 0 AND ${table.attemptsCount} <= ${table.maxAttempts}`,
@@ -346,6 +357,9 @@ export const otpChallenges = pgTable(
     index('idx_otp_lookup')
       .on(table.phoneE164, table.purpose, table.expiresAt.desc())
       .where(sql`${table.verifiedAt} IS NULL`),
+    index('idx_otp_challenges_email_lookup')
+      .on(table.email, table.purpose, table.createdAt.desc())
+      .where(sql`${table.channel} = 'EMAIL'`),
   ],
 );
 

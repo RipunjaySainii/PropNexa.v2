@@ -1,3 +1,5 @@
+import { BRAND } from './brand.js';
+
 export type CsvValue = string | number | bigint | boolean | null | undefined;
 
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
@@ -42,7 +44,7 @@ export function serializeCsv(
 /** Keeps filenames to a single safe header token with a .csv extension. */
 export function sanitizeCsvFilename(
   candidate: string,
-  fallback = 'propnexa-export.csv',
+  fallback = `${BRAND.slug}-export.csv`,
 ): string {
   const leaf = candidate.split(/[\\/]/).pop() ?? '';
   let safe = leaf
@@ -66,7 +68,7 @@ export function sanitizeCsvFilename(
 /** Builds a safe Content-Disposition attachment header value. */
 export function contentDispositionAttachment(
   filename: string,
-  fallback = 'propnexa-export.csv',
+  fallback = `${BRAND.slug}-export.csv`,
 ): string {
   return `attachment; filename="${sanitizeCsvFilename(filename, fallback)}"`;
 }

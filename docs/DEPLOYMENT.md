@@ -59,6 +59,18 @@ Edit `deploy/env.production` and replace every placeholder. Notes:
   `ALLOW_CONSOLE_OTP=true` is explicitly set as a temporary staging override (which logs a loud
   warning). Use a `msg91`, `fast2sms`, or `whatsapp` driver with its credentials filled in
   before live launch (see the security checklist in the root `README.md`).
+- Email OTP delivery is configured separately with `EMAIL_DRIVER` (`smtp`, `resend`, or
+  development-only `console`). `EMAIL_DRIVER=console` is likewise rejected when
+  `NODE_ENV=production` unless `ALLOW_CONSOLE_OTP=true` is set explicitly as a staging override
+  with a loud `SECURITY WARNING` in the API logs. For live email delivery use either:
+  - **SMTP** (e.g. Zoho Mail): set `EMAIL_DRIVER=smtp`, `SMTP_HOST` (e.g. `smtp.zoho.in`),
+    `SMTP_USER`, `SMTP_PASS` (an app-specific password), and `EMAIL_FROM`. Use `SMTP_PORT=465`
+    with `SMTP_SECURE=true` (implicit TLS) or `SMTP_PORT=587` with `SMTP_SECURE=false` (STARTTLS).
+    `SMTP_SECURE` accepts only the exact strings `true` or `false`.
+  - **Resend**: set `EMAIL_DRIVER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` (a verified sender
+    on your Resend domain).
+  - Optional: `EMAIL_TIMEOUT_MS` (default `10000`) bounds SMTP/Resend delivery requests.
+  Replace every placeholder in `deploy/env.production`; never commit real credentials.
 - The API reads optional S3 settings (`S3_ENDPOINT`, `S3_FORCE_PATH_STYLE`, `S3_ACCESS_KEY_ID`,
   `S3_SECRET_ACCESS_KEY`) from the env file. The backup container uses the AWS CLI, so it reads
   `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` or an IAM role.
@@ -72,13 +84,27 @@ docker compose -f docker-compose.prod.yml --env-file deploy/env.production up -d
 docker compose -f docker-compose.prod.yml --env-file deploy/env.production ps
 ```
 
-On a fresh `propnexa_pgdata` volume, PostgreSQL runs `db/schema.sql` during initialization. To
-apply schema updates to an existing deployment:
+On a fresh `propnexa_pgdata` volume, PostgreSQL runs `db/schema.sql` during initialization. For
+an existing deployment, take a backup first and apply the additive migration files in
+`db/migrations/` in order with `psql` **before** rebuilding/restarting the API so the new code
+never starts against an older schema:
 
 ```powershell
-docker compose -f docker-compose.prod.yml --env-file deploy/env.production exec api `
-  node apps/api/dist/db/apply-schema.js
+# 1. Trigger an encrypted backup (or take your own pg_dump backup) before schema changes.
+docker compose -f docker-compose.prod.yml --env-file deploy/env.production exec backup `
+  /usr/local/bin/backup-postgres.sh
+
+# 2. Apply the migration(s) before restarting API containers.
+Get-Content db/migrations/20261227_email_otp_verification.sql -Raw |
+  docker compose -f docker-compose.prod.yml --env-file deploy/env.production exec -T postgres `
+    psql -U propnexa -d propnexa -v ON_ERROR_STOP=1
+
+# 3. Rebuild and restart the stack.
+docker compose -f docker-compose.prod.yml --env-file deploy/env.production up -d --build
 ```
+
+The migration files are additive and idempotent, so re-running one is safe. `apply-schema.js`
+runs the full `db/schema.sql` and is intended for fresh databases only.
 
 Verify routing and health through Caddy:
 
@@ -147,15 +173,16 @@ docker compose -f docker-compose.prod.yml --env-file deploy/env.production exec 
 
 ## 5. Operations
 
-- **Updates:** `docker compose -f docker-compose.prod.yml --env-file deploy/env.production up -d --build`
-  then apply schema updates with the `apply-schema.js` command above.
+- **Updates:** Take a backup, apply any new additive `db/migrations/*.sql` files with `psql`
+  before restarting the API, then run
+  `docker compose -f docker-compose.prod.yml --env-file deploy/env.production up -d --build`.
 - **Logs:** `docker compose -f docker-compose.prod.yml --env-file deploy/env.production logs -f api web caddy backup`.
 - **Secrets:** rotate JWT/pepper/encryption keys and database passwords in `deploy/env.production`
   through a documented procedure; never commit that file.
-- **Rate limiting:** API throttling uses an in-memory store; Express `trust proxy` is set from
-  `TRUST_PROXY` to the exact reverse-proxy hop count (default `1` behind Caddy; never `true`).
-  Review the reverse-proxy/throttling notes in `README.md` before scaling beyond a single
-  instance or exposing sensitive endpoints at high volume.
+- **Rate limiting:** API throttling uses PostgreSQL-backed `rate_limit_buckets`; Express
+  `trust proxy` is set from `TRUST_PROXY` to the exact reverse-proxy hop count (default `1`
+  behind Caddy; never `true`). Review the reverse-proxy/throttling notes in `README.md` before
+  scaling or exposing sensitive endpoints at high volume.
 - **Host backup script:** `deploy/backup-db.sh` runs on the host (requires `pg_dump`), writes
   custom-format dumps to `BACKUP_LOCAL_DIR` (default `var/backups`), retains them for
   `BACKUP_LOCAL_RETENTION_DAYS` days (default `7`), and uploads with `rclone` only when

@@ -446,7 +446,7 @@ export function ProjectEditor({ project, reference, onSaved, onCancel }: Project
                     placeholder="Use the state-specific format (e.g. RC/REP/HARERA/... or PR/GJ/...)"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Required before submitting a non-exempt project for review. PropNexa does not
+                    Required before submitting a non-exempt project for review. DealKarta does not
                     apply one hardcoded format regex across states.
                   </p>
                 </div>

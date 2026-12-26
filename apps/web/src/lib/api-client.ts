@@ -77,7 +77,7 @@ export async function apiRequest<T>(
     throw new ApiError(
       0,
       'NETWORK_ERROR',
-      'Unable to reach the PropNexa API. Confirm the server is running and try again.',
+      'Unable to reach the DealKarta API. Confirm the server is running and try again.',
     );
   }
 
@@ -151,7 +151,7 @@ export async function downloadApiFile(path: string, fallbackFilename: string): P
       credentials: 'include',
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach the PropNexa API.');
+    throw new ApiError(0, 'NETWORK_ERROR', 'Unable to reach the DealKarta API.');
   }
   if (!response.ok) {
     const contentType = response.headers.get('content-type') ?? '';

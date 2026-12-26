@@ -1,6 +1,6 @@
-# PropNexa
+# DealKarta
 
-PropNexa is a real estate partner marketplace for builders, freelancers and dealers. It covers
+DealKarta is a real estate partner marketplace for builders, freelancers and dealers. It covers
 partner onboarding and KYC, live project discovery, state-aware RERA disclosure, per-project lead
 deduplication with a builder SLA, commission mandates, booking-verified tier locking, and an
 append-only commission ledger.

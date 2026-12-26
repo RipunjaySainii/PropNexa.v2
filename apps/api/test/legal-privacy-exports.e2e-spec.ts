@@ -759,7 +759,7 @@ describe('Legal consent, grievance, privacy queue and CSV exports (e2e)', () => 
     expect(ledgerDefault.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(ledgerDefault.headers['x-content-type-options']).toBe('nosniff');
     expect(ledgerDefault.headers['content-disposition']).toBe(
-      `attachment; filename="propnexa-ledger-gst-summary-${quarter.from}-to-${quarter.to}.csv"`,
+      `attachment; filename="dealkarta-ledger-gst-summary-${quarter.from}-to-${quarter.to}.csv"`,
     );
     expect(ledgerDefault.text.startsWith(
       'Partner User ID,Partner Name,Partner Email,Agency ID,Agency Legal Name,Agency GSTIN,Entry Count,Received From Builder (INR),Received From Builder (Paise),TDS Deduction (INR),TDS Deduction (Paise),GST Component (INR),GST Component (Paise),Paid To Partner (INR),Paid To Partner (Paise),Net Ledger Movement (INR),Net Ledger Movement (Paise)\r\n',
@@ -784,7 +784,7 @@ describe('Legal consent, grievance, privacy queue and CSV exports (e2e)', () => 
       .set('Authorization', `Bearer ${superAdminToken}`);
     expect(ledgerAll.status).toBe(200);
     expect(ledgerAll.headers['content-disposition']).toBe(
-      'attachment; filename="propnexa-ledger-gst-summary-2000-01-01-to-2099-12-31.csv"',
+      'attachment; filename="dealkarta-ledger-gst-summary-2000-01-01-to-2099-12-31.csv"',
     );
     expect(ledgerAll.text).toContain(escapedFormulaPartnerName);
     expect(ledgerAll.text).not.toMatch(/(^|\r\n)=HYPERLINK/);
@@ -825,7 +825,7 @@ describe('Legal consent, grievance, privacy queue and CSV exports (e2e)', () => 
     expect(bookingsDefault.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(bookingsDefault.headers['x-content-type-options']).toBe('nosniff');
     expect(bookingsDefault.headers['content-disposition']).toBe(
-      `attachment; filename="propnexa-agency-booking-transactions-${quarter.from}-to-${quarter.to}.csv"`,
+      `attachment; filename="dealkarta-agency-booking-transactions-${quarter.from}-to-${quarter.to}.csv"`,
     );
     expect(bookingsDefault.text.startsWith(
       'Booking ID,Booking Code,Lead Code,Booking Date,Booking Status,Unit Identifier,Project Title,Builder Brand Name,Builder Legal Name,Partner User ID,Partner Name,Partner Email,Agency ID,Agency Legal Name,Agency GSTIN,Commission Route,Locked Partner Tier,Locked Builder Commission (bps),Locked Platform Retention (bps),Sale Value (INR),Sale Value (Paise),Booking Amount (INR),Booking Amount (Paise),Gross Commission (INR),Gross Commission (Paise),Platform Share (INR),Platform Share (Paise),Partner Gross Share (INR),Partner Gross Share (Paise),Created At,Verified At,Cancelled At,Cancellation Reason\r\n',
@@ -857,7 +857,7 @@ describe('Legal consent, grievance, privacy queue and CSV exports (e2e)', () => 
       .set('Authorization', `Bearer ${superAdminToken}`);
     expect(bookingsOnDate.status).toBe(200);
     expect(bookingsOnDate.headers['content-disposition']).toBe(
-      `attachment; filename="propnexa-agency-booking-transactions-${bookingDay}-to-${bookingDay}.csv"`,
+      `attachment; filename="dealkarta-agency-booking-transactions-${bookingDay}-to-${bookingDay}.csv"`,
     );
     expect(bookingsOnDate.text).toContain('SEED-B-0001');
     expect(bookingsOnDate.text).toContain(escapedFormulaPartnerName);
@@ -895,7 +895,7 @@ describe('Legal consent, grievance, privacy queue and CSV exports (e2e)', () => 
     expect(partnerCsv.headers['content-type']).toBe('text/csv; charset=utf-8');
     expect(partnerCsv.headers['x-content-type-options']).toBe('nosniff');
     expect(partnerCsv.headers['content-disposition']).toMatch(
-      /^attachment; filename="propnexa-commission-statement-\d{4}-\d{2}-\d{2}\.csv"$/,
+      /^attachment; filename="dealkarta-commission-statement-\d{4}-\d{2}-\d{2}\.csv"$/,
     );
     expect(partnerCsv.text.startsWith(
       'Booking Code,Entry Type,Bucket,Amount (INR),Amount (Paise),Reason,Invoice Reference,Payment UTR Reference,Created At\r\n',

@@ -4,6 +4,12 @@ import './globals.css';
 import { AuthProvider } from '@/components/auth-provider';
 import { AppHeader } from '@/components/app-header';
 import { SiteFooter } from '@/components/site-footer';
+import {
+  BRAND_DESCRIPTION,
+  BRAND_LOGO_ALT,
+  BRAND_NAME,
+  BRAND_TAGLINE,
+} from '@/lib/brand';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -22,29 +28,42 @@ function resolveSiteUrl(): URL {
   return new URL('http://localhost:3000');
 }
 
-const SITE_DESCRIPTION =
-  'PropNexa is a real estate partner marketplace connecting verified freelancers, dealers and builders with state-aware RERA disclosure and transparent, mandate-backed commission terms.';
+const SITE_DESCRIPTION = BRAND_DESCRIPTION;
+const SITE_TITLE = `${BRAND_NAME} — ${BRAND_TAGLINE}`;
+const SOCIAL_IMAGE = {
+  url: '/opengraph-image.png',
+  width: 1200,
+  height: 630,
+  alt: BRAND_LOGO_ALT,
+};
 
 export const metadata: Metadata = {
   metadataBase: resolveSiteUrl(),
-  applicationName: 'PropNexa',
+  applicationName: BRAND_NAME,
   title: {
-    default: 'PropNexa — Your Network. Your Clients. Your Commission.',
-    template: '%s · PropNexa',
+    default: SITE_TITLE,
+    template: `%s · ${BRAND_NAME}`,
   },
   description: SITE_DESCRIPTION,
   robots: { index: true, follow: true },
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [{ url: '/icon.png', sizes: '512x512', type: 'image/png' }],
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   openGraph: {
     type: 'website',
-    siteName: 'PropNexa',
-    title: 'PropNexa — Your Network. Your Clients. Your Commission.',
+    siteName: BRAND_NAME,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     locale: 'en_IN',
+    images: [SOCIAL_IMAGE],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'PropNexa — Your Network. Your Clients. Your Commission.',
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
+    images: [SOCIAL_IMAGE],
   },
 };
 

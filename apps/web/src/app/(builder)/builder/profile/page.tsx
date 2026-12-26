@@ -6,7 +6,7 @@ import { BuilderProfileClient } from './profile-client';
 
 export const metadata: Metadata = {
   title: 'Builder company profile',
-  description: 'Manage your PropNexa builder company profile and view verification status.',
+  description: 'Manage your DealKarta builder company profile and view verification status.',
 };
 
 export default function BuilderProfilePage() {
@@ -14,7 +14,7 @@ export default function BuilderProfilePage() {
     <PortalGuard allowedRoles={['BUILDER_USER']}>
       <PortalShell
         title="Builder company profile"
-        description="Keep your company and authorized signatory details current. Verification status is controlled by PropNexa operations."
+        description="Keep your company and authorized signatory details current. Verification status is controlled by DealKarta operations."
         tabs={BUILDER_TABS}
       >
         <BuilderProfileClient />

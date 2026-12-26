@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { LogOut, ShieldCheck } from 'lucide-react';
+import { BRAND_NAME } from '@/lib/brand';
 import { useAuth } from './auth-provider';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -34,7 +35,7 @@ export function SessionPanel() {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Sign in to PropNexa</CardTitle>
+          <CardTitle>Sign in to {BRAND_NAME}</CardTitle>
           <CardDescription>
             Partners, builders and admins use the same secure sign-in entry point. Admin
             accounts must also verify a TOTP code.

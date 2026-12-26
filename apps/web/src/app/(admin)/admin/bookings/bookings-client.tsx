@@ -130,7 +130,7 @@ export function AdminBookingsClient({
         title="Export agency & partner booking transactions"
         description="Booking transactions created in the selected date range with booking status, locked route and tier bps, agency GSTIN, and sale/booking/commission amounts in INR and paise."
         endpoint="/admin/bookings/export.csv"
-        fallbackFilenamePrefix="propnexa-agency-booking-transactions"
+        fallbackFilenamePrefix="dealkarta-agency-booking-transactions"
         buttonLabel="Download bookings CSV"
       />
 

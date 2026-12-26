@@ -15,7 +15,7 @@ export default function BuilderBookingsPage() {
     <PortalGuard allowedRoles={['BUILDER_USER']}>
       <PortalShell
         title="Bookings"
-        description="Record bookings for accepted leads in your organisation. Each booking starts SUBMITTED with a provisional ESTIMATED ledger entry until PropNexa operations verifies it."
+        description="Record bookings for accepted leads in your organisation. Each booking starts SUBMITTED with a provisional ESTIMATED ledger entry until DealKarta operations verifies it."
         tabs={BUILDER_TABS}
       >
         <BuilderBookingsClient />

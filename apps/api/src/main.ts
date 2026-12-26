@@ -10,7 +10,7 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
   const config = app.get(AppConfigService);
   await app.listen(config.env.PORT);
-  console.log(`PropNexa API listening on http://localhost:${config.env.PORT}/api/v1`);
+  console.log(`${config.brandName} API listening on http://localhost:${config.env.PORT}/api/v1`);
 }
 
 void bootstrap();

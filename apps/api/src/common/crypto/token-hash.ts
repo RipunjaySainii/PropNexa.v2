@@ -11,12 +11,24 @@ export function hashRefreshToken(token: string, refreshSecret: string): string {
 export function hashOtpCode(input: {
   pepper: string;
   purpose: string;
-  phoneE164: string;
   code: string;
+  phoneE164?: string;
+  email?: string;
 }): string {
+  const hasPhone = typeof input.phoneE164 === 'string' && input.phoneE164.length > 0;
+  const hasEmail = typeof input.email === 'string' && input.email.length > 0;
+  if (hasPhone === hasEmail) {
+    throw new Error('hashOtpCode requires exactly one of phoneE164 or email.');
+  }
+  // Keep the legacy phone formula byte-for-byte stable so existing phone and
+  // buyer-consent challenges remain valid. Email hashes use an explicit
+  // channel namespace and a normalized lowercase address.
+  const subject = hasEmail
+    ? `email:${input.email!.trim().toLowerCase()}`
+    : input.phoneE164!;
   return hmacSha256Hex(
     input.pepper,
-    `otp:${input.purpose}:${input.phoneE164}:${input.code}`,
+    `otp:${input.purpose}:${subject}:${input.code}`,
   );
 }
 

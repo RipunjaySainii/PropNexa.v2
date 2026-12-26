@@ -12,10 +12,18 @@ export const passwordSchema = z
   .min(8, 'Password must be at least 8 characters')
   .max(128, 'Password must be at most 128 characters');
 
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, 'Email is required')
+  .max(320, 'Email must be at most 320 characters')
+  .pipe(z.email('Enter a valid email'));
+
 export const registerPartnerSchema = z.strictObject({
   fullName: z.string().trim().min(2, 'Full name is required').max(160),
   phone: e164PhoneSchema,
-  email: z.email('Enter a valid email').max(320).optional(),
+  email: emailSchema,
   password: passwordSchema,
   partnerKind: z.enum(PARTNER_KINDS),
   primaryCityId: uuidSchema,
@@ -24,18 +32,83 @@ export type RegisterPartnerInput = z.infer<typeof registerPartnerSchema>;
 
 export const otpPurposeSchema = z.enum(AUTH_OTP_PURPOSES);
 
-export const sendOtpSchema = z.strictObject({
+const phoneSendOtpSchema = z.strictObject({
+  channel: z.literal('PHONE').optional(),
   phone: e164PhoneSchema,
   purpose: otpPurposeSchema,
 });
-export type SendOtpInput = z.infer<typeof sendOtpSchema>;
 
-export const verifyOtpSchema = z.strictObject({
+const emailSendOtpSchema = z.strictObject({
+  channel: z.literal('EMAIL'),
+  email: emailSchema,
+  purpose: otpPurposeSchema,
+});
+
+export interface SendOtpPhoneInput {
+  channel: 'PHONE';
+  phone: string;
+  purpose: AuthOtpPurpose;
+}
+
+export interface SendOtpEmailInput {
+  channel: 'EMAIL';
+  email: string;
+  purpose: AuthOtpPurpose;
+}
+
+export type SendOtpInput = SendOtpPhoneInput | SendOtpEmailInput;
+
+export const sendOtpSchema = z
+  .union([phoneSendOtpSchema, emailSendOtpSchema])
+  .transform((value): SendOtpInput => {
+    if (value.channel === 'EMAIL') {
+      return { channel: 'EMAIL', email: value.email, purpose: value.purpose };
+    }
+    return { channel: 'PHONE', phone: value.phone, purpose: value.purpose };
+  });
+
+const phoneVerifyOtpSchema = z.strictObject({
+  channel: z.literal('PHONE').optional(),
   phone: e164PhoneSchema,
   purpose: otpPurposeSchema,
   code: z.string().regex(/^[0-9]{6}$/, 'OTP must be 6 digits'),
 });
-export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
+
+const emailVerifyOtpSchema = z.strictObject({
+  channel: z.literal('EMAIL'),
+  email: emailSchema,
+  purpose: otpPurposeSchema,
+  code: z.string().regex(/^[0-9]{6}$/, 'OTP must be 6 digits'),
+});
+
+export interface VerifyOtpPhoneInput extends SendOtpPhoneInput {
+  code: string;
+}
+
+export interface VerifyOtpEmailInput extends SendOtpEmailInput {
+  code: string;
+}
+
+export type VerifyOtpInput = VerifyOtpPhoneInput | VerifyOtpEmailInput;
+
+export const verifyOtpSchema = z
+  .union([phoneVerifyOtpSchema, emailVerifyOtpSchema])
+  .transform((value): VerifyOtpInput => {
+    if (value.channel === 'EMAIL') {
+      return {
+        channel: 'EMAIL',
+        email: value.email,
+        purpose: value.purpose,
+        code: value.code,
+      };
+    }
+    return {
+      channel: 'PHONE',
+      phone: value.phone,
+      purpose: value.purpose,
+      code: value.code,
+    };
+  });
 
 export const loginSchema = z.strictObject({
   identifier: z.string().trim().min(3, 'Email or phone is required').max(320),
@@ -84,15 +157,21 @@ export interface AuthTokenResponse {
 export interface RegisterPartnerResponse {
   userId: string;
   phoneE164: string;
+  maskedEmail: string;
   otp: {
     challengeId: string;
     expiresAt: string;
+    channel: 'EMAIL';
   };
 }
 
 export interface SendOtpResponse {
   challengeId: string;
   expiresAt: string;
+}
+
+export interface SendEmailOtpResponse extends SendOtpResponse {
+  maskedEmail: string;
 }
 
 export interface MfaChallengeResponse {

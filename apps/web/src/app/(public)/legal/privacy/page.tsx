@@ -5,14 +5,14 @@ import { Card, CardContent } from '@/components/ui/card';
 export const metadata: Metadata = {
   title: 'Privacy policy',
   description:
-    'How PropNexa collects, uses, stores and protects personal and KYC information in line with DPDP-aligned practices.',
+    'How DealKarta collects, uses, stores and protects personal and KYC information in line with DPDP-aligned practices.',
 };
 
 const SECTIONS = [
   {
     heading: '1. Scope',
     body: [
-      'This policy describes how PropNexa handles personal information collected through the public website, partner portal, builder portal and operations tools.',
+      'This policy describes how DealKarta handles personal information collected through the public website, partner portal, builder portal and operations tools.',
     ],
   },
   {

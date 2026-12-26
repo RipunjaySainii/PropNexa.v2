@@ -105,7 +105,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(sendOtpSchema)) body: SendOtpInput,
     @Req() req: Request & { requestId?: string },
   ) {
-    return this.authService.sendOtp(body.phone, body.purpose, requestMeta(req));
+    return this.authService.sendOtp(body, requestMeta(req));
   }
 
   @Public()
@@ -117,12 +117,7 @@ export class AuthController {
     @Req() req: Request & { requestId?: string },
     @Res({ passthrough: true }) res: Response,
   ) {
-    const result = await this.authService.verifyOtp(
-      body.phone,
-      body.purpose,
-      body.code,
-      requestMeta(req),
-    );
+    const result = await this.authService.verifyOtp(body, requestMeta(req));
     return this.respondWithSession(res, result);
   }
 

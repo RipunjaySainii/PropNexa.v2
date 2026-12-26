@@ -399,7 +399,7 @@ export function PartnerProfileClient() {
             <CardTitle>Profile details</CardTitle>
             <CardDescription>
               Update contact, experience, RERA agent details and payout bank information. Account
-              status, KYC status and tier fields are controlled by PropNexa operations.
+              status, KYC status and tier fields are controlled by DealKarta operations.
             </CardDescription>
           </CardHeader>
           <CardContent>

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 export const metadata: Metadata = {
   title: 'Grievance redressal',
   description:
-    'Submit a grievance or privacy request to the PropNexa operations team through the official grievance form.',
+    'Submit a grievance or privacy request to the DealKarta operations team through the official grievance form.',
 };
 
 export default function GrievancePage() {
@@ -35,7 +35,7 @@ export default function GrievancePage() {
             </CardHeader>
             <CardContent>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>• The phone number or email registered on your PropNexa account.</li>
+                <li>• The phone number or email registered on your DealKarta account.</li>
                 <li>• The project name or slug, if your grievance relates to a listing.</li>
                 <li>• A clear description of the issue and any relevant dates.</li>
                 <li>• For privacy requests, mention whether you seek access, correction or withdrawal.</li>

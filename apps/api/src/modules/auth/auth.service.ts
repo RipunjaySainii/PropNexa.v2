@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import argon2 from 'argon2';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   normalizePhoneToE164,
   PARTNER_KIND_TO_ROLE,
   isAdminRole,
+  maskEmailAddress,
   type AuthOtpPurpose,
   type AuthTokenResponse,
   type LoginResponse,
@@ -12,8 +13,10 @@ import {
   type MfaEnrollResponse,
   type RegisterPartnerInput,
   type RegisterPartnerResponse,
+  type SendOtpInput,
   type SendOtpResponse,
   type UserRole,
+  type VerifyOtpInput,
 } from '@propnexa/shared';
 import { AppConfigService } from '../../config/app-config.service';
 import { AppError } from '../../common/errors/app-error';
@@ -51,7 +54,7 @@ export class AuthService {
     input: RegisterPartnerInput,
     meta: SessionMeta = {},
   ): Promise<RegisterPartnerResponse> {
-    const email = input.email?.trim().toLowerCase() ?? null;
+    const email = input.email.trim().toLowerCase();
 
     const [city] = await this.db
       .select({ id: cities.id })
@@ -72,15 +75,15 @@ export class AuthService {
     if (phoneExisting) {
       throw new AppError('VALIDATION_ERROR', 'An account already exists for this phone number.');
     }
-    if (email) {
-      const [emailExisting] = await this.db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, email))
-        .limit(1);
-      if (emailExisting) {
-        throw new AppError('VALIDATION_ERROR', 'An account already exists for this email address.');
-      }
+    const [emailExisting] = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    if (emailExisting) {
+      throw new AppError('EMAIL_ALREADY_REGISTERED', 'An account already exists for this email address.', {
+        field: 'email',
+      });
     }
 
     const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
@@ -98,6 +101,7 @@ export class AuthService {
             passwordHash,
             role,
             status: 'PENDING_VERIFICATION',
+            emailVerifiedAt: null,
           })
           .returning();
 
@@ -120,6 +124,7 @@ export class AuthService {
               role,
               partnerKind: input.partnerKind,
               primaryCityId: input.primaryCityId,
+              maskedEmail: maskEmailAddress(email),
             },
             requestId: meta.requestId ?? null,
             ipAddress: meta.ipAddress ?? null,
@@ -129,31 +134,54 @@ export class AuthService {
         return user;
       });
     } catch (error) {
-      const pgCode = (error as { code?: string; cause?: { code?: string } })?.code ??
-        (error as { cause?: { code?: string } })?.cause?.code;
+      const pgError = error as {
+        code?: string;
+        constraint?: string;
+        cause?: { code?: string; constraint?: string };
+      };
+      const pgCode = pgError?.code ?? pgError?.cause?.code;
       if (pgCode === '23505') {
+        const constraint = pgError.constraint ?? pgError.cause?.constraint ?? '';
+        if (constraint.includes('email')) {
+          throw new AppError(
+            'EMAIL_ALREADY_REGISTERED',
+            'An account already exists for this email address.',
+            { field: 'email' },
+          );
+        }
         throw new AppError('VALIDATION_ERROR', 'Phone number or email is already registered.');
       }
       throw error;
     }
 
-    const otp = await this.otpService.sendOtp(created.phoneE164, 'SIGNUP', meta);
+    const otp = await this.otpService.sendEmailOtp(email, 'SIGNUP', meta);
     return {
       userId: created.id,
       phoneE164: created.phoneE164,
-      otp,
+      maskedEmail: otp.maskedEmail,
+      otp: {
+        challengeId: otp.challengeId,
+        expiresAt: otp.expiresAt,
+        channel: 'EMAIL',
+      },
     };
   }
 
-  async sendOtp(
-    phoneE164: string,
-    purpose: AuthOtpPurpose,
-    meta: SessionMeta = {},
-  ): Promise<SendOtpResponse> {
-    return this.otpService.sendOtp(phoneE164, purpose, meta);
+  async sendOtp(input: SendOtpInput, meta: SessionMeta = {}): Promise<SendOtpResponse> {
+    if (input.channel === 'PHONE') {
+      return this.otpService.sendOtp(input.phone, input.purpose, meta);
+    }
+    return this.otpService.sendEmailOtp(input.email, input.purpose, meta);
   }
 
-  async verifyOtp(
+  async verifyOtp(input: VerifyOtpInput, meta: SessionMeta = {}): Promise<AuthSessionResult> {
+    if (input.channel === 'PHONE') {
+      return this.verifyPhoneOtp(input.phone, input.purpose, input.code, meta);
+    }
+    return this.verifyEmailOtp(input.email, input.purpose, input.code, meta);
+  }
+
+  private async verifyPhoneOtp(
     phoneE164: string,
     purpose: AuthOtpPurpose,
     code: string,
@@ -209,6 +237,105 @@ export class AuthService {
     return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, user: dto };
   }
 
+  private async verifyEmailOtp(
+    emailInput: string,
+    purpose: AuthOtpPurpose,
+    code: string,
+    meta: SessionMeta = {},
+  ): Promise<AuthSessionResult> {
+    const email = emailInput.trim().toLowerCase();
+    const user = await this.otpService.verifyEmailOtp(email, purpose, code, meta);
+    const now = new Date();
+
+    if (purpose === 'SIGNUP') {
+      if (user.status === 'PENDING_VERIFICATION') {
+        await this.db
+          .update(users)
+          .set({ status: 'ACTIVE', emailVerifiedAt: now, updatedAt: now })
+          .where(eq(users.id, user.id));
+        await this.audit.log({
+          actorUserId: user.id,
+          actorRole: user.role,
+          action: 'ACCOUNT_ACTIVATED',
+          entityType: 'user',
+          entityId: user.id,
+          afterJson: { status: 'ACTIVE', channel: 'EMAIL', maskedEmail: maskEmailAddress(email) },
+          requestId: meta.requestId ?? null,
+          ipAddress: meta.ipAddress ?? null,
+        });
+        user.status = 'ACTIVE';
+        user.emailVerifiedAt = now;
+      } else if (user.status === 'ACTIVE') {
+        if (!user.emailVerifiedAt) {
+          await this.db
+            .update(users)
+            .set({ emailVerifiedAt: now, updatedAt: now })
+            .where(eq(users.id, user.id));
+          user.emailVerifiedAt = now;
+        }
+      } else {
+        throw new AppError('UNAUTHORIZED', 'Account is not active.');
+      }
+    } else if (user.status === 'PENDING_VERIFICATION') {
+      // Proving control of the registered email satisfies the same requirement
+      // as signup verification, so LOGIN OTP verification activates pending
+      // accounts. Suspended/deleted accounts are never activated.
+      await this.db
+        .update(users)
+        .set({
+          status: 'ACTIVE',
+          emailVerifiedAt: sql`COALESCE(${users.emailVerifiedAt}, NOW())`,
+          updatedAt: now,
+        })
+        .where(eq(users.id, user.id));
+      await this.audit.log({
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'ACCOUNT_ACTIVATED',
+        entityType: 'user',
+        entityId: user.id,
+        afterJson: { status: 'ACTIVE', channel: 'EMAIL', maskedEmail: maskEmailAddress(email) },
+        requestId: meta.requestId ?? null,
+        ipAddress: meta.ipAddress ?? null,
+      });
+      user.status = 'ACTIVE';
+      user.emailVerifiedAt = user.emailVerifiedAt ?? now;
+    } else if (user.status === 'ACTIVE') {
+      await this.db
+        .update(users)
+        .set({
+          emailVerifiedAt: sql`COALESCE(${users.emailVerifiedAt}, NOW())`,
+          updatedAt: now,
+        })
+        .where(eq(users.id, user.id));
+      user.emailVerifiedAt = user.emailVerifiedAt ?? now;
+    } else {
+      throw new AppError('UNAUTHORIZED', 'Account is not active.');
+    }
+
+    if (isAdminRole(user.role)) {
+      return this.issueAdminMfaChallenge(user, meta, 'OTP_LOGIN_MFA_CHALLENGE');
+    }
+
+    const tokens = await this.refreshSessions.createForUser(user, true, meta);
+    await this.db
+      .update(users)
+      .set({ lastLoginAt: now, updatedAt: now })
+      .where(eq(users.id, user.id));
+    await this.audit.log({
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_OTP_LOGIN_SUCCESS',
+      entityType: 'user',
+      entityId: user.id,
+      afterJson: { purpose, channel: 'EMAIL', maskedEmail: maskEmailAddress(email) },
+      requestId: meta.requestId ?? null,
+      ipAddress: meta.ipAddress ?? null,
+    });
+    const dto = await buildAuthUserDto(this.db, user, true);
+    return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, user: dto };
+  }
+
   async login(identifierInput: string, password: string, meta: SessionMeta = {}): Promise<AuthSessionResult> {
     const identifier = identifierInput.trim();
     let user: UserRow | undefined;
@@ -245,6 +372,30 @@ export class AuthService {
         ipAddress: meta.ipAddress ?? null,
       });
       throw new AppError('UNAUTHORIZED', 'Invalid email/phone or password.');
+    }
+
+    if (user.email && !user.emailVerifiedAt) {
+      await this.audit.log({
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'LOGIN_FAILED',
+        entityType: 'auth',
+        entityId: user.id,
+        afterJson: {
+          reason: 'email_verification_required',
+          maskedEmail: maskEmailAddress(user.email),
+        },
+        requestId: meta.requestId ?? null,
+        ipAddress: meta.ipAddress ?? null,
+      });
+      throw new AppError(
+        'EMAIL_VERIFICATION_REQUIRED',
+        'Verify your email address before signing in.',
+        {
+          email: user.email,
+          maskedEmail: maskEmailAddress(user.email),
+        },
+      );
     }
 
     if (user.status !== 'ACTIVE') {
@@ -329,7 +480,7 @@ export class AuthService {
       .where(eq(users.id, user.id));
 
     const label = user.email ?? user.phoneE164;
-    const otpauthUrl = this.totpService.buildUri(label, secret);
+    const otpauthUrl = this.totpService.buildUri(label, secret, this.config.totpIssuer);
     await this.audit.log({
       actorUserId: user.id,
       actorRole: user.role,

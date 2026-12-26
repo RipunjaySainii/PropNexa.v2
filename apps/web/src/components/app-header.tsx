@@ -1,9 +1,11 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { isAdminRole, isPartnerRole } from '@propnexa/shared';
+import { BRAND_MARK_ALT, BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import { useAuth } from './auth-provider';
 import { Button } from './ui/button';
@@ -47,14 +49,24 @@ export function AppHeader() {
     <header className="bg-navy text-white">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald text-sm font-bold text-white">
-              P
+          <Link href="/" className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-white p-0.5 shadow-sm ring-1 ring-white/20">
+              <Image
+                src="/brand/dealkarta-mark.png"
+                alt={BRAND_MARK_ALT}
+                width={40}
+                height={40}
+                preload
+                fetchPriority="high"
+                className="h-full w-full object-contain"
+              />
             </span>
-            <span className="flex flex-col leading-none">
-              <span className="text-base font-semibold tracking-tight">PropNexa</span>
-              <span className="text-[10px] uppercase tracking-[0.18em] text-white/60">
-                Partner Marketplace
+            <span className="flex min-w-0 flex-col leading-none">
+              <span className="truncate text-base font-semibold tracking-tight text-white">
+                {BRAND_NAME}
+              </span>
+              <span className="mt-1 hidden text-[10px] uppercase tracking-[0.18em] text-white/60 sm:block">
+                {BRAND_TAGLINE}
               </span>
             </span>
           </Link>

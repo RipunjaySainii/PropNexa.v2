@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 import { z } from 'zod';
+import { BRAND } from '@propnexa/shared';
 
 export function findRepoRoot(startDir: string = __dirname): string {
   let current = path.resolve(startDir);
@@ -65,6 +66,8 @@ const envSchema = z
     DATABASE_URL: z.string().min(1),
     TEST_DATABASE_URL: z.string().min(1).optional(),
     PORT: z.coerce.number().int().positive().default(4000),
+    APP_BRAND_NAME: z.string().min(1).default(BRAND.name),
+    TOTP_ISSUER: z.string().min(1).optional(),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
     // Exact number of trusted reverse-proxy hops (integer only; never `true`).
     TRUST_PROXY: z.coerce.number().int().min(0).max(20).default(1),
@@ -104,6 +107,15 @@ const envSchema = z
     WHATSAPP_TEMPLATE_LANGUAGE: z.string().min(1).default('en_US'),
     WHATSAPP_API_VERSION: z.string().min(1).default('v20.0'),
     WHATSAPP_API_URL: z.string().url().optional(),
+    EMAIL_DRIVER: z.enum(['console', 'smtp', 'resend']).default('console'),
+    EMAIL_FROM: z.string().trim().min(1).optional(),
+    EMAIL_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    SMTP_HOST: z.string().trim().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().max(65535).default(465),
+    SMTP_SECURE: z.enum(['true', 'false']).optional(),
+    SMTP_USER: z.string().trim().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
+    RESEND_API_KEY: z.string().min(1).optional(),
     NEXT_PUBLIC_API_BASE_URL: z.string().url().optional(),
     RATE_LIMIT_AUTH_LIMIT: z.coerce.number().int().positive().default(60),
     RATE_LIMIT_AUTH_TTL_SECONDS: z.coerce.number().int().positive().default(60),
@@ -234,7 +246,59 @@ const envSchema = z
         });
       }
     }
-  });
+
+    if (
+      value.EMAIL_DRIVER === 'console' &&
+      value.NODE_ENV === 'production' &&
+      !value.ALLOW_CONSOLE_OTP
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_DRIVER'],
+        message:
+          'EMAIL_DRIVER=console is not allowed when NODE_ENV=production unless ALLOW_CONSOLE_OTP=true is explicitly set.',
+      });
+    }
+    if (value.EMAIL_DRIVER === 'smtp') {
+      const requiredSmtpKeys = [
+        ['SMTP_HOST', value.SMTP_HOST],
+        ['SMTP_USER', value.SMTP_USER],
+        ['SMTP_PASS', value.SMTP_PASS],
+        ['EMAIL_FROM', value.EMAIL_FROM],
+      ] as const;
+      for (const [key, fieldValue] of requiredSmtpKeys) {
+        if (!fieldValue) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required when EMAIL_DRIVER=smtp.`,
+          });
+        }
+      }
+    }
+    if (value.EMAIL_DRIVER === 'resend') {
+      const requiredResendKeys = [
+        ['RESEND_API_KEY', value.RESEND_API_KEY],
+        ['EMAIL_FROM', value.EMAIL_FROM],
+      ] as const;
+      for (const [key, fieldValue] of requiredResendKeys) {
+        if (!fieldValue) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `${key} is required when EMAIL_DRIVER=resend.`,
+          });
+        }
+      }
+    }
+  })
+  .transform((value) => ({
+    ...value,
+    SMTP_SECURE:
+      value.SMTP_SECURE === undefined
+        ? value.SMTP_PORT === 465
+        : value.SMTP_SECURE === 'true',
+  }));
 
 export type AppEnv = z.infer<typeof envSchema>;
 

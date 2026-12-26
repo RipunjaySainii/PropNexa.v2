@@ -12,7 +12,7 @@ import {
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'PropNexa is a real estate partner marketplace built around verified onboarding, state-aware RERA disclosure and transparent commission mandates.',
+    'DealKarta is a real estate partner marketplace built around verified onboarding, state-aware RERA disclosure and transparent commission mandates.',
 };
 
 const PRINCIPLES = [
@@ -24,7 +24,7 @@ const PRINCIPLES = [
   {
     title: 'Compliance by state, not one template',
     description:
-      'RERA registration formats differ across states. PropNexa stores authority names, portal URLs and state-specific fields such as Gujarat short codes and QR disclosure.',
+      'RERA registration formats differ across states. DealKarta stores authority names, portal URLs and state-specific fields such as Gujarat short codes and QR disclosure.',
   },
   {
     title: 'Verified participants',
@@ -43,10 +43,10 @@ export default function AboutPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
-          About PropNexa
+          About DealKarta
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          PropNexa is a real estate partner marketplace for freelancers, dealers and builders. Our
+          DealKarta is a real estate partner marketplace for freelancers, dealers and builders. Our
           pilot platform focuses on getting the foundations right: verified onboarding, clear
           project listings, state-aware RERA disclosure and transparent commission terms.
         </p>

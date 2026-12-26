@@ -1,8 +1,12 @@
-\# PropNexa Repository Rules
+\# DealKarta Repository Rules
 
 
 
 Always read `docs/SPEC.md`, `docs/API.md`, and `db/schema.sql` before planning or writing code for any milestone. Follow `docs/PROMPTS.md` one milestone at a time.
+
+
+
+Internal package, database, cookie and code identifiers intentionally remain `propnexa` / `pnx` / `PNX-` for stability.
 
 
 

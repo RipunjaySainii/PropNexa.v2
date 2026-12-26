@@ -340,6 +340,7 @@ CREATE TABLE users (
   totp_enabled          BOOLEAN NOT NULL DEFAULT false,
   preferred_language    VARCHAR(10) NOT NULL DEFAULT 'en' REFERENCES languages(code),
   last_login_at         TIMESTAMPTZ,
+  email_verified_at     TIMESTAMPTZ,
   created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_users_phone_e164 CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$')
@@ -366,7 +367,9 @@ CREATE INDEX idx_refresh_sessions_user ON refresh_sessions(user_id) WHERE revoke
 CREATE TABLE otp_challenges (
   id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   purpose          otp_purpose NOT NULL,
-  phone_e164       VARCHAR(16) NOT NULL,
+  channel          VARCHAR(10) NOT NULL DEFAULT 'PHONE',
+  phone_e164       VARCHAR(16),
+  email            CITEXT,
   code_hash        CHAR(64) NOT NULL,
   context_ref_type VARCHAR(40),
   context_ref_id   UUID,
@@ -375,11 +378,28 @@ CREATE TABLE otp_challenges (
   expires_at       TIMESTAMPTZ NOT NULL,
   verified_at      TIMESTAMPTZ,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT chk_otp_phone_e164 CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
+  CONSTRAINT chk_otp_channel CHECK (channel IN ('PHONE', 'EMAIL')),
+  CONSTRAINT chk_otp_channel_identity CHECK (
+    (
+      channel = 'PHONE'
+      AND phone_e164 IS NOT NULL
+      AND phone_e164 ~ '^\+[1-9][0-9]{7,14}$'
+      AND email IS NULL
+    )
+    OR (
+      channel = 'EMAIL'
+      AND email IS NOT NULL
+      AND phone_e164 IS NULL
+    )
+  ),
+  CONSTRAINT chk_otp_buyer_consent_channel CHECK (
+    purpose <> 'BUYER_CONSENT' OR channel = 'PHONE'
+  ),
   CONSTRAINT chk_otp_attempts CHECK (attempts_count >= 0 AND attempts_count <= max_attempts)
 );
 
 CREATE INDEX idx_otp_lookup ON otp_challenges(phone_e164, purpose, expires_at DESC) WHERE verified_at IS NULL;
+CREATE INDEX idx_otp_challenges_email_lookup ON otp_challenges(email, purpose, created_at DESC) WHERE channel = 'EMAIL';
 
 CREATE TABLE compliance_documents (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),

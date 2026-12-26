@@ -1,6 +1,6 @@
-# PropNexa Web MVP — Build Specification (`SPEC.md`)
+# DealKarta Web MVP — Build Specification (`SPEC.md`)
 
-> Single source of truth for engineering agents (including Antigravity) building the **PropNexa** web marketplace. Mobile app (Flutter/Android) is explicitly out of scope for now; all business logic lives behind versioned `/api/v1/...` REST APIs so the future app plugs straight in without backend rewrites.
+> Single source of truth for engineering agents (including Antigravity) building the **DealKarta** web marketplace. Mobile app (Flutter/Android) is explicitly out of scope for now; all business logic lives behind versioned `/api/v1/...` REST APIs so the future app plugs straight in without backend rewrites.
 
 ---
 
@@ -22,7 +22,7 @@
 
 ### Why Drizzle ORM Was Selected (Instead of Prisma or TypeORM)
 1. **Stability:** In Dec 2026, unpinned `npx prisma` pulls Prisma ORM 8 Release Candidate with breaking CLI changes, whereas `drizzle-orm@0.45.4` is production stable.
-2. **PostgreSQL Fidelity:** PropNexa relies heavily on **partial unique indexes**, **CHECK constraints**, **composite foreign keys**, **`BIGINT` paise math**, and **immutability triggers** — Drizzle maps 1:1 to SQL without fighting an opaque abstraction layer or TypeORM migration drift.
+2. **PostgreSQL Fidelity:** DealKarta relies heavily on **partial unique indexes**, **CHECK constraints**, **composite foreign keys**, **`BIGINT` paise math**, and **immutability triggers** — Drizzle maps 1:1 to SQL without fighting an opaque abstraction layer or TypeORM migration drift.
 3. **NestJS Integration:** Wire via a clean global `DRIZZLE_DB` provider using `drizzle-orm/node-postgres` (or `@nestjs/drizzle` ONLY if verified compatible with `0.45.4`; inspect `node_modules` before picking `defineRelations` vs `relations`).
 
 ---
@@ -32,7 +32,7 @@
 These decisions are **FINAL** for MVP. Do NOT invent alternate behavior.
 
 ### 2.1 Marketplace Principles
-- Brand: **PropNexa** | Tagline: *Your Network. Your Clients. Your Commission.*
+- Brand: **DealKarta** | Tagline: *Real Estate Freelancer Portal*
 - Basic partner registration is **FREE**. No paywalls, subscriptions, or checkout billing in MVP.
 - Launch categories: `Residential`, `Commercial`, `Plots / Land`, `Villas / Farmhouses`. (`Resale` and `Rental` exist in DB with `is_active = false`.)
 - Launch regions: **Delhi NCR** (hub: Gurugram) and **Gujarat** (hub: Ahmedabad).
@@ -41,7 +41,7 @@ These decisions are **FINAL** for MVP. Do NOT invent alternate behavior.
 ### 2.2 Commission Routes (`DIRECT` vs `PLATFORM`)
 Every project can have an active `DIRECT` mandate, an active `PLATFORM` mandate, or both. Partners pick the route **before** submitting a lead.
 - **Model A (`DIRECT`):** Builder pays partner directly under written mandate. Platform retention is always `0 bps`. Ledger tracks milestones/estimates for visibility only; no platform payout occurs.
-- **Model B (`PLATFORM`):** Builder pays PropNexa; PropNexa retains its tier-adjusted share and pays the partner after cleared receipt and verification.
+- **Model B (`PLATFORM`):** Builder pays DealKarta; DealKarta retains its tier-adjusted share and pays the partner after cleared receipt and verification.
 
 ### 2.3 Exact Monetary Arithmetic (Zero Floating Point)
 - Currency stored in **integer `BIGINT` paise** (`1 INR = 100 paise`). Example: ₹1,00,00,000 = `1_000_000_000n` paise.
@@ -129,7 +129,7 @@ propnexa/
 │           │   ├── (partner)/      # /partner/dashboard, /partner/projects, /partner/leads, /partner/bookings, /partner/earnings, /partner/support, /partner/profile
 │           │   ├── (builder)/      # /builder/dashboard, /builder/projects, /builder/leads, /builder/bookings, /builder/commissions, /builder/profile
 │           │   └── (admin)/        # /admin/dashboard, /admin/partners, /admin/builders, /admin/projects, /admin/mandates, /admin/leads, /admin/disputes, /admin/ledger, /admin/audit, /admin/compliance
-│           ├── components/         # Shared design system (shadcn/ui customized to PropNexa tokens)
+│           ├── components/         # Shared design system (shadcn/ui customized to DealKarta tokens)
 │           └── lib/                # Typed API client, INR/paise formatters, auth helpers
 ├── packages/
 │   └── shared/                     # Shared zod schemas, enums, error codes, BigInt money helpers

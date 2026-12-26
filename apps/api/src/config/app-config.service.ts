@@ -26,6 +26,14 @@ export class AppConfigService {
     return this.value.NODE_ENV === 'production';
   }
 
+  get brandName(): string {
+    return this.value.APP_BRAND_NAME;
+  }
+
+  get totpIssuer(): string {
+    return this.value.TOTP_ISSUER ?? this.value.APP_BRAND_NAME;
+  }
+
   get accessTtlSeconds(): number {
     return durationToSeconds(this.value.JWT_ACCESS_TTL, 900);
   }

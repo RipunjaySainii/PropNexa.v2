@@ -360,7 +360,7 @@ export function BuilderProjectsClient() {
         },
       });
       setMediaSuccess(
-        `${mediaFile.name} uploaded. It stays hidden from the public site until PropNexa operations explicitly approves it.`,
+        `${mediaFile.name} uploaded. It stays hidden from the public site until DealKarta operations explicitly approves it.`,
       );
       setMediaTitle('');
       setMediaFile(null);
@@ -1074,7 +1074,7 @@ export function BuilderProjectsClient() {
                           onChange={(event) => setMediaPublic(event.target.checked)}
                           className="h-4 w-4 rounded border-input accent-emerald"
                         />
-                        Mark for public display once approved by PropNexa operations
+                        Mark for public display once approved by DealKarta operations
                       </label>
                     </div>
                     <Button type="submit" variant="accent" size="sm" disabled={mediaBusy}>
@@ -1092,7 +1092,7 @@ export function BuilderProjectsClient() {
                     Commission mandate history
                   </CardTitle>
                   <CardDescription>
-                    Read-only view of versioned mandates configured by PropNexa operations for this
+                    Read-only view of versioned mandates configured by DealKarta operations for this
                     project. Previous versions remain immutable.
                   </CardDescription>
                 </CardHeader>

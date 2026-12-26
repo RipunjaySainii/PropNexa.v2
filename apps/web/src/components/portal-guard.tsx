@@ -35,7 +35,7 @@ export function PortalGuard({ allowedRoles, requireMfa = false, children }: Port
             Sign in required
           </CardTitle>
           <CardDescription>
-            This portal area is restricted to authenticated PropNexa accounts.
+            This portal area is restricted to authenticated DealKarta accounts.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">

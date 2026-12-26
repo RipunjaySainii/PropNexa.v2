@@ -154,7 +154,7 @@ export function AdminLedgerClient() {
         description="Grouped by partner and agency for entries created in the selected date range, with amounts in INR and paise for received-from-builder, TDS, GST component, paid-to-partner and net ledger movement."
         endpoint="/admin/ledger/export.csv"
         pdfEndpoint="/admin/ledger/export.pdf"
-        fallbackFilenamePrefix="propnexa-ledger-gst-summary"
+        fallbackFilenamePrefix="dealkarta-ledger-gst-summary"
         buttonLabel="Download ledger CSV"
         pdfButtonLabel="Download ledger PDF"
       />

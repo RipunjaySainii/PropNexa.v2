@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Live projects',
   description:
-    'Browse live residential, commercial, plotted and villa projects listed by verified builders on PropNexa.',
+    'Browse live residential, commercial, plotted and villa projects listed by verified builders on DealKarta.',
   alternates: { canonical: '/projects' },
 };
 

@@ -14,7 +14,7 @@ import {
 export const metadata: Metadata = {
   title: 'Join as a dealer',
   description:
-    'Register your dealership or agency on PropNexa, complete KYC and review project commission mandates across your markets.',
+    'Register your dealership or agency on DealKarta, complete KYC and review project commission mandates across your markets.',
 };
 
 const POINTS = [

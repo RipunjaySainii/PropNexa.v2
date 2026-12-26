@@ -86,7 +86,7 @@ export function PartnerEarningsClient() {
     try {
       await downloadApiFile(
         '/partner/ledger/export.csv',
-        'propnexa-commission-statement.csv',
+        'dealkarta-commission-statement.csv',
       );
     } catch (err) {
       setDownloadError(err);
@@ -101,7 +101,7 @@ export function PartnerEarningsClient() {
     try {
       await downloadApiFile(
         '/partner/ledger/export.pdf',
-        'propnexa-commission-statement.pdf',
+        'dealkarta-commission-statement.pdf',
       );
     } catch (err) {
       setDownloadError(err);

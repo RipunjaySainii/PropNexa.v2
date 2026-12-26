@@ -126,7 +126,7 @@ export function ConfirmPayableModal({
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
           <Alert variant="info" className="text-xs">
-            Audit only: ledger entries remain append-only and are posted by PropNexa operations.
+            Audit only: ledger entries remain append-only and are posted by DealKarta operations.
             For a persisted proof with UTR, amount and file that Ops can approve or reject, close
             this dialog and choose <span className="font-medium">Submit payment proof</span>.
           </Alert>
@@ -187,7 +187,7 @@ export function ConfirmPayableModal({
               id="payable-note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="Any context for PropNexa operations."
+              placeholder="Any context for DealKarta operations."
               maxLength={2000}
               className="min-h-20 bg-white"
             />

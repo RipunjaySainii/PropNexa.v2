@@ -4,7 +4,7 @@ import argon2 from 'argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { mulBps } from '@propnexa/shared';
+import { BRAND, mulBps } from '@propnexa/shared';
 import { findRepoRoot, loadEnv } from '../config/env';
 import { encryptField } from '../common/crypto/aes-gcm';
 import {
@@ -134,6 +134,7 @@ export async function seedDatabase(
         passwordHash,
         role: spec.role,
         status: 'ACTIVE',
+        emailVerifiedAt: spec.email ? new Date() : null,
         totpSecretEncrypted:
           isAdmin && spec.totpSecret
             ? encryptField(spec.totpSecret, env.FIELD_ENCRYPTION_KEY)
@@ -1123,7 +1124,7 @@ export async function seedDatabase(
     };
 
     if (options.print !== false) {
-      console.log('PropNexa SEEDED demo data (non-production only)');
+      console.log(`${BRAND.name} SEEDED demo data (non-production only)`);
       console.log(`Password for all SEEDED accounts: ${SEED_PASSWORD}`);
       console.log(
         `SUPER_ADMIN: ${SEEDED.superAdmin.email} / ${SEEDED.superAdmin.phone} | TOTP secret: ${SEEDED.superAdmin.totpSecret}`,

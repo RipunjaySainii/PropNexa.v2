@@ -7,7 +7,7 @@ import { PartnerProfileClient } from './profile-client';
 
 export const metadata: Metadata = {
   title: 'Partner profile & KYC',
-  description: 'Manage your PropNexa partner profile, payout details and KYC documents.',
+  description: 'Manage your DealKarta partner profile, payout details and KYC documents.',
 };
 
 export default function PartnerProfilePage() {

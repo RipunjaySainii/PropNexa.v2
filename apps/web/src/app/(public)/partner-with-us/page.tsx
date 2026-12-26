@@ -9,14 +9,14 @@ import {
 export const metadata: Metadata = {
   title: 'Partner with us (Builders)',
   description:
-    'List your real estate projects on PropNexa with structured admin review, state-aware RERA compliance and versioned commission mandates.',
+    'List your real estate projects on DealKarta with structured admin review, state-aware RERA compliance and versioned commission mandates.',
 };
 
 const STEPS = [
   {
     icon: Building2,
     title: 'Provisioned builder workspace',
-    text: 'Builder accounts are created by PropNexa operations and scoped to your company membership.',
+    text: 'Builder accounts are created by DealKarta operations and scoped to your company membership.',
   },
   {
     icon: ClipboardCheck,
@@ -35,7 +35,7 @@ export default function PartnerWithUsPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-3xl">
         <h1 className="text-3xl font-semibold tracking-tight text-navy sm:text-4xl">
-          Partner with PropNexa as a builder
+          Partner with DealKarta as a builder
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
           Publish your projects to a network of KYC-verified partners with transparent, versioned

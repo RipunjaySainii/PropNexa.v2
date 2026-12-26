@@ -4,7 +4,7 @@ import { buildSimplePdfReport } from '../src/pdf.js';
 describe('buildSimplePdfReport', () => {
   it('generates a valid single-page PDF 1.4 buffer with header, xref, and EOF', () => {
     const bytes = buildSimplePdfReport({
-      title: 'PropNexa Commission Statement',
+      title: 'DealKarta Commission Statement',
       subtitle: 'Partner Ledger Export',
       metadataLines: ['Partner: Aarav Sharma', 'Generated: 2026-12-26'],
       columns: [

@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import { BRAND_LOGO_ALT, BRAND_NAME } from '@/lib/brand';
 
 const FOOTER_COLUMNS: Array<{
   heading: string;
@@ -29,7 +31,7 @@ const FOOTER_COLUMNS: Array<{
   {
     heading: 'Company & legal',
     links: [
-      { href: '/about', label: 'About PropNexa' },
+      { href: '/about', label: `About ${BRAND_NAME}` },
       { href: '/legal/terms', label: 'Terms of use' },
       { href: '/legal/privacy', label: 'Privacy policy' },
       { href: '/legal/commission-policy', label: 'Commission policy' },
@@ -45,20 +47,16 @@ export function SiteFooter() {
       <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-[1.2fr_2fr]">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald text-sm font-bold text-white">
-                P
-              </span>
-              <span className="flex flex-col leading-none">
-                <span className="text-base font-semibold tracking-tight text-navy">PropNexa</span>
-                <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                  Real estate partner marketplace
-                </span>
-              </span>
-            </div>
+            <Image
+              src="/brand/dealkarta-logo-full.png"
+              alt={BRAND_LOGO_ALT}
+              width={200}
+              height={150}
+              className="h-auto w-[190px] max-w-full object-contain"
+            />
             <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              Your Network. Your Clients. Your Commission. Verified partners, state-aware RERA
-              disclosure and transparent versioned commission mandates.
+              Verified partners, state-aware RERA disclosure and transparent versioned commission
+              mandates.
             </p>
           </div>
 
@@ -86,7 +84,7 @@ export function SiteFooter() {
         </div>
 
         <div className="mt-8 flex flex-col gap-1 border-t border-border pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>© {new Date().getFullYear()} PropNexa · Pilot platform</span>
+          <span>© {new Date().getFullYear()} {BRAND_NAME} · Pilot platform</span>
           <span className="font-mono tabular-nums">API v1</span>
         </div>
       </div>

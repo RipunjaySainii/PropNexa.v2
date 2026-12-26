@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { generate, generateSecret, generateURI, verify } from 'otplib';
+import { BRAND } from '@propnexa/shared';
 
 @Injectable()
 export class TotpService {
@@ -7,7 +8,7 @@ export class TotpService {
     return generateSecret();
   }
 
-  buildUri(label: string, secret: string, issuer = 'PropNexa'): string {
+  buildUri(label: string, secret: string, issuer = BRAND.name): string {
     return generateURI({ issuer, label, secret });
   }
 

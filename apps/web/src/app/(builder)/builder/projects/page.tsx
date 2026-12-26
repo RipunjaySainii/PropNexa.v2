@@ -15,7 +15,7 @@ export default function BuilderProjectsPage() {
     <PortalGuard allowedRoles={['BUILDER_USER']}>
       <PortalShell
         title="Builder projects"
-        description="Draft projects, manage units and approved media, satisfy the RERA gate and submit for PropNexa operations review."
+        description="Draft projects, manage units and approved media, satisfy the RERA gate and submit for DealKarta operations review."
         tabs={BUILDER_TABS}
       >
         <BuilderProjectsClient />

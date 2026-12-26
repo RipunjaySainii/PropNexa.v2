@@ -9,6 +9,7 @@ import { ThrottlingModule } from './common/throttling/throttling.module';
 import { DbModule } from './db/db.module';
 import { StorageModule } from './adapters/storage/storage.module';
 import { OtpModule } from './adapters/otp/otp.module';
+import { EmailModule } from './adapters/email/email.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
@@ -53,6 +54,7 @@ import { MfaGuard } from './common/guards/mfa.guard';
     ThrottlingModule,
     StorageModule,
     OtpModule,
+    EmailModule,
     AuditModule,
     AuthModule,
     AdminModule,

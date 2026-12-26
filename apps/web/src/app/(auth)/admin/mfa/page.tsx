@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { CheckCircle2, KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { apiRequest } from '@/lib/api-client';
+import { BRAND_LOGO_ALT } from '@/lib/brand';
 
 const TEMP_TOKEN_STORAGE_KEY = 'pnx_temp_mfa_token';
 const ENROLLMENT_FLAG_STORAGE_KEY = 'pnx_mfa_enrollment_required';
@@ -138,7 +140,7 @@ export default function AdminMfaPage() {
               </div>
             </dl>
             <Button asChild variant="accent" className="w-full">
-              <Link href="/">Continue to PropNexa</Link>
+              <Link href="/">Continue to DealKarta</Link>
             </Button>
           </CardContent>
         </Card>
@@ -183,6 +185,18 @@ export default function AdminMfaPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <div className="flex justify-center">
+        <div className="rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-border/70">
+          <Image
+            src="/brand/dealkarta-logo-full.png"
+            alt={BRAND_LOGO_ALT}
+            width={170}
+            height={128}
+            loading="eager"
+            className="h-auto w-[170px] object-contain"
+          />
+        </div>
+      </div>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-navy sm:text-3xl">
           Admin MFA verification

@@ -241,7 +241,7 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
             <CardHeader>
               <CardTitle>Approved project media</CardTitle>
               <CardDescription>
-                Only media approved by PropNexa operations is shown publicly.
+                Only media approved by DealKarta operations is shown publicly.
               </CardDescription>
             </CardHeader>
             <CardContent>
