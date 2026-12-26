@@ -17,6 +17,7 @@ import {
   type LedgerEntryType,
 } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { CsvExportControls } from '@/components/csv-export-controls';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -146,6 +147,17 @@ export function AdminLedgerClient() {
       </div>
 
       {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
+
+      <CsvExportControls
+        idPrefix="admin-ledger-export"
+        title="Export ledger & GST summary"
+        description="Grouped by partner and agency for entries created in the selected date range, with amounts in INR and paise for received-from-builder, TDS, GST component, paid-to-partner and net ledger movement."
+        endpoint="/admin/ledger/export.csv"
+        pdfEndpoint="/admin/ledger/export.pdf"
+        fallbackFilenamePrefix="propnexa-ledger-gst-summary"
+        buttonLabel="Download ledger CSV"
+        pdfButtonLabel="Download ledger PDF"
+      />
 
       <Card>
         <CardHeader className="pb-3">

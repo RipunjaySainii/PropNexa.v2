@@ -53,7 +53,7 @@ export function BuilderDashboardClient() {
     );
   }
 
-  const { metrics, slaAlerts, generatedAt } = data;
+  const { metrics, slaAlerts, projectAnalytics = [], partnerPerformance = [], generatedAt } = data;
 
   const metricCards: Array<{
     label: string;
@@ -251,6 +251,113 @@ export function BuilderDashboardClient() {
           )}
         </CardContent>
       </Card>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Project Analytics</CardTitle>
+            <CardDescription>
+              Lead funnel and booking conversion across your projects.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {projectAnalytics.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                No projects found yet for this builder account.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="py-2 pr-3 font-medium">Project</th>
+                      <th className="px-2 py-2 text-right font-medium">Leads</th>
+                      <th className="px-2 py-2 text-right font-medium">Accepted</th>
+                      <th className="px-2 py-2 text-right font-medium">Booked</th>
+                      <th className="pl-2 py-2 text-right font-medium">Conv.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {projectAnalytics.map((project) => (
+                      <tr key={project.projectId}>
+                        <td className="py-2.5 pr-3">
+                          <div className="font-medium text-navy">{project.projectTitle}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {project.approvalStatus}
+                          </div>
+                        </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums text-navy">
+                          {project.totalLeads}
+                        </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums text-navy">
+                          {project.acceptedLeads}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-emerald">
+                          {project.bookedLeads}
+                        </td>
+                        <td className="pl-2 py-2.5 text-right tabular-nums text-navy">
+                          {(project.conversionRateBps / 100).toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Partner Performance</CardTitle>
+            <CardDescription>
+              Top registered partners ranked by verified pipeline and lead volume.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {partnerPerformance.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                No partner leads have been submitted to your projects yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground">
+                      <th className="py-2 pr-3 font-medium">Partner</th>
+                      <th className="px-2 py-2 text-right font-medium">Leads</th>
+                      <th className="px-2 py-2 text-right font-medium">Accepted</th>
+                      <th className="px-2 py-2 text-right font-medium">Booked</th>
+                      <th className="pl-2 py-2 text-right font-medium">Conv.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {partnerPerformance.map((partner) => (
+                      <tr key={partner.partnerUserId}>
+                        <td className="py-2.5 pr-3 font-medium text-navy">
+                          {partner.partnerName}
+                        </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums text-navy">
+                          {partner.totalLeads}
+                        </td>
+                        <td className="px-2 py-2.5 text-right tabular-nums text-navy">
+                          {partner.acceptedLeads}
+                        </td>
+                        <td className="px-2 py-2.5 text-right font-semibold tabular-nums text-emerald">
+                          {partner.bookedLeads}
+                        </td>
+                        <td className="pl-2 py-2.5 text-right tabular-nums text-navy">
+                          {(partner.conversionRateBps / 100).toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

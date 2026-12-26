@@ -19,6 +19,7 @@ const STATIC_ROUTES: Array<{
   { path: '/legal/terms', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/legal/privacy', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/legal/commission-policy', changeFrequency: 'monthly', priority: 0.4 },
+  { path: '/legal/rera-disclosure', changeFrequency: 'monthly', priority: 0.4 },
   { path: '/legal/grievance', changeFrequency: 'yearly', priority: 0.3 },
 ];
 

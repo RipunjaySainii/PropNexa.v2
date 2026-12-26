@@ -70,7 +70,11 @@ Roles:
 | `/bookings` verify & tier lock | - | R (own) | C / milestone | Verify / Cancel | Verify / Cancel |
 | `/bookings/:id/payment-proofs` (submit, review, download) | - | - | C / R / Download (own builder) | R / Review / Download | R / Review / Download |
 | `/partner/ledger` (own entries ONLY) | - | R / CSV (own) | - | R (all) | R (all) |
+| `/partner/leads/:id/consent/withdraw` (own lead ONLY, one-way) | - | U (once) | - | - | - |
+| `/partner/data-rights-requests` (own requests ONLY) | - | C / R (own) | - | - | - |
+| `/admin/data-rights-requests` (MFA required) | - | - | - | R / U | R / U |
 | `/admin/ledger/entries` (append) | - | - | - | C (append) | C (append) |
+| `/admin/ledger/export.csv` & `/admin/bookings/export.csv` (MFA required) | - | - | - | CSV | CSV |
 | `/admin/tiers` config update | - | - | - | R | C / R |
 | `/admin/audit-logs` | - | - | - | R | R |
 
@@ -97,7 +101,7 @@ Roles:
   - **CRITICAL:** Returns public DTO **ONLY**: `id, slug, title, builderBrandName, city, state, category, locality, possessionStatus, expectedPossessionDate, priceMinPaise, priceMaxPaise, reraRegistrationNumber, reraShortCode, reraAuthorityName, reraPortalUrl, reraValidUntil, isReraExempt, isFeatured, primaryImageUrl, inventoryUpdatedAt`.
   - **STRICTLY EXCLUDED:** `commissionMandates`, `builderCommissionBps`, `basePlatformRetentionBps`, `qualifyingEvent`, `paymentTimelineDays`, internal builder contact info.
 - `GET /public/projects/:slug` — Public project detail with `units[]`, approved public `media[]`, and Gujarat Order 108 QR URL when `requiresQrOnAds = true`. Same commercial exclusion applies.
-- `POST /public/inquiries` — Rate-limited form submission for `Partner with Us (Builders)`, `Join as a Dealer`, `Become a Freelancer`, or general contact.
+- `POST /public/inquiries` - Rate-limited form submission for `Partner with Us (Builders)`, `Join as a Dealer`, `Become a Freelancer`, or general contact. Accepts additive `grievanceCategory` (`DATA_PRIVACY | CONSENT_WITHDRAWAL | COMMISSION | BOOKING | RERA_DISCLOSURE | OTHER`) only on `GENERAL` inquiries. When set, the response and admin inquiry APIs include `grievanceCategory`, a unique `grievanceTicketCode` (`PNX-G-YYYY-NNNNNN`) and `grievanceSlaDueAt` (7-day response target); non-grievance submissions keep returning the original fields with null grievance fields.
 
 ### 3.3 Files & Compliance Documents (`/files`)
 - `POST /files/upload` — Multipart upload (max 10 MB; whitelist PDF/JPG/PNG/WEBP). Validates owner permissions & MIME magic bytes. Stores via `StorageAdapter` and returns `{ storageKey, mimeType, sizeBytes }`.
@@ -139,9 +143,11 @@ Roles:
 - `GET /partner/leads` & `GET /partner/leads/:id` — Own leads only (includes `lead_commercial_terms` snapshot, timeline `history[]`, `protectionExpiresAt`, masked/full buyer contact per policy).
 - `GET /partner/bookings` — Own bookings with locked tier & commission snapshot once verified.
 - `GET /partner/ledger` — Summary (from `v_partner_commission_summary`) + paginated `commission_ledger_entries[]` (own rows only).
-- `GET /partner/ledger/export.csv` — Streams downloadable CSV commission statement with booking code, entry type, bucket, amount (INR), tax/invoice/UTR references, and timestamp.
-- `POST /partner/disputes` / `GET /partner/disputes` — Raise/track dispute on own lead or rejected duplicate claim.
-- `POST /partner/tickets` / `GET /partner/tickets` — General help/support tickets.
+- `GET /partner/ledger/export.csv` - Streams downloadable CSV commission statement with booking code, entry type, bucket, amount (INR), tax/invoice/UTR references, and timestamp. Uses formula-safe RFC 4180 serialization, a safe `Content-Disposition` filename, `X-Content-Type-Options: nosniff`, export rate limiting, and writes an audit log with actor, filter and row count.
+- `POST /partner/leads/:id/consent/withdraw` - Own lead only. Body `{ reason? }` (max 500 chars). Sets `buyer_consents.withdrawn_at` exactly once. Repeating the request is idempotent: returns the original `withdrawnAt` with `alreadyWithdrawn: true`, writes a replay audit log and never issues a second `UPDATE` or fires the one-way DB trigger. Ledger entries, commercial terms, status history and audit logs are never deleted.
+- `POST /partner/data-rights-requests` / `GET /partner/data-rights-requests` - Create and list own data-rights requests. Body `{ requestType: "ERASURE" | "CORRECTION" | "CONSENT_WITHDRAWAL", leadId?, notes }`. Optional `leadId` must belong to the caller (foreign IDs return `403 CROSS_TENANT_FORBIDDEN`). New requests start `PENDING`; list supports `status`, `requestType`, `page`, `limit`.
+- `POST /partner/disputes` / `GET /partner/disputes` - Raise/track dispute on own lead or rejected duplicate claim.
+- `POST /partner/tickets` / `GET /partner/tickets` - General help/support tickets.
 
 ### 3.5 Builder Portal (`/builder`) — Scoped to `builder_members.builder_id`
 - `GET /builder/profile` / `PATCH /builder/profile` — Company details, documents, verification status.
@@ -192,8 +198,17 @@ Roles:
 - `POST /admin/bookings/:id/payment-proofs/:proofId/reject` — Requires `{ reason }`; marks a `PENDING` proof `REJECTED` with reviewer metadata and audit log. No ledger row is appended, and the builder may resubmit.
 - `GET /admin/bookings/:id/payment-proofs/:proofId/download` — Authenticated private download (`Cache-Control: private, no-store`).
 - `POST /admin/ledger/entries` — Append manual entry (`RECEIVED_FROM_BUILDER`, `TDS_DEDUCTION`, `GST_COMPONENT`, `PAID_TO_PARTNER`, `ADJUSTMENT`) with mandatory `reason`, `idempotencyKey`, and (for `PAID_TO_PARTNER`) `paymentUtrReference`, `invoiceReference` + `paymentEvidenceStorageKey` from a private file upload.
-- `GET /admin/ledger` & `GET /admin/compliance/expiring` & `GET /admin/audit-logs` — Searchable compliance & immutable audit views.
-- `GET /admin/inquiries` / `PATCH /admin/inquiries/:id` — Manage public inquiry pipeline.
+- `GET /admin/ledger` & `GET /admin/compliance/expiring` & `GET /admin/audit-logs` - Searchable compliance & immutable audit views.
+- `GET /admin/ledger/export.csv` - MFA-protected (`OPS_ADMIN`/`SUPER_ADMIN`) quarterly ledger & GST summary CSV grouped by partner and agency. Optional `from` / `to` (`YYYY-MM-DD`, inclusive UTC dates); omitting both defaults to the current UTC calendar quarter, and a single supplied date completes the quarter range. Columns include entry counts, received-from-builder, TDS, GST component, paid-to-partner and net ledger movement in both INR and paise strings. Rate-limited, audited (actor, filter range, row count, request ID), formula-safe RFC 4180 CSV, safe attachment filename and `X-Content-Type-Options: nosniff`.
+- `GET /admin/bookings/export.csv` - MFA-protected agency/partner booking transaction summary CSV. Same optional date-range/default-quarter behavior and security headers as the ledger export. Includes booking/lead codes, dates, status, project/builder/partner/agency identifiers, locked route/tier/bps, sale/booking/commission amounts in INR and paise, verification/cancellation metadata. Rate-limited and audited with actor, filter range, row count and request ID.
+- `GET /admin/data-rights-requests` / `PATCH /admin/data-rights-requests/:id` - MFA-protected data-rights queue. List supports `status`, `requestType`, `search` (requester, email, lead code, notes), `page`, `limit`. Update body `{ status: "IN_REVIEW" | "COMPLETED" | "REJECTED", resolutionNotes? }`; `resolutionNotes` is required for `REJECTED`. Allowed transitions: `PENDING -> IN_REVIEW | REJECTED`; `IN_REVIEW -> COMPLETED | REJECTED`; terminal states are immutable. Tracks requester role, reviewer, timestamps, notes and resolution notes; rows are never hard-deleted and every review writes an audit log.
+- `GET /admin/inquiries` / `PATCH /admin/inquiries/:id` - Manage public inquiry pipeline. List accepts additive `grievanceCategory` filter and returns grievance fields alongside the original inquiry shape.
+
+**CSV export conventions (all CSV endpoints):**
+- Cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with a single quote to neutralize spreadsheet formula injection.
+- Values containing commas, double quotes, CR or LF use RFC 4180 double-quote escaping; rows use CRLF endings.
+- Responses set `Content-Type: text/csv; charset=utf-8`, a sanitized attachment filename, and `X-Content-Type-Options: nosniff`.
+- Every export is rate-limited (`RATE_LIMIT_EXPORT_LIMIT` per `RATE_LIMIT_EXPORT_TTL_SECONDS`) and writes an audit log containing the actor, filter/date range, exported row count and request ID.
 
 ---
 
@@ -219,3 +234,11 @@ Roles:
 **Booking payment proofs:**
 `(none) -> PENDING -> APPROVED | REJECTED`
 `REJECTED -> PENDING` (new submission against the same eligible booking, new idempotency key)
+
+**Data-rights requests:**
+`PENDING -> IN_REVIEW | REJECTED`
+`IN_REVIEW -> COMPLETED | REJECTED`
+`COMPLETED` / `REJECTED` are terminal. Rejections require resolution notes.
+
+**Buyer consent withdrawal:**
+`(withdrawn_at NULL) -> withdrawn_at set` once, one-way. Repeated withdrawal requests return the original timestamp idempotently (`alreadyWithdrawn: true`) without mutating the row.

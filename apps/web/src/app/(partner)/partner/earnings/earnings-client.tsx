@@ -52,6 +52,7 @@ export function PartnerEarningsClient() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [downloading, setDownloading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadError, setDownloadError] = useState<unknown>(null);
 
   const queryParams = new URLSearchParams();
@@ -91,6 +92,21 @@ export function PartnerEarningsClient() {
       setDownloadError(err);
     } finally {
       setDownloading(false);
+    }
+  }
+
+  async function handleDownloadPdf() {
+    setDownloadError(null);
+    setDownloadingPdf(true);
+    try {
+      await downloadApiFile(
+        '/partner/ledger/export.pdf',
+        'propnexa-commission-statement.pdf',
+      );
+    } catch (err) {
+      setDownloadError(err);
+    } finally {
+      setDownloadingPdf(false);
     }
   }
 
@@ -177,13 +193,23 @@ export function PartnerEarningsClient() {
           </Button>
           <Button
             type="button"
-            variant="accent"
+            variant="outline"
             onClick={handleDownloadCsv}
-            disabled={downloading}
+            disabled={downloading || downloadingPdf}
             className="w-full sm:w-auto"
           >
             <Download className="h-4 w-4" />
             {downloading ? 'Preparing CSV…' : 'Download CSV statement'}
+          </Button>
+          <Button
+            type="button"
+            variant="accent"
+            onClick={handleDownloadPdf}
+            disabled={downloading || downloadingPdf}
+            className="w-full sm:w-auto"
+          >
+            <FileText className="h-4 w-4" />
+            {downloadingPdf ? 'Preparing PDF…' : 'Download PDF statement'}
           </Button>
         </div>
       </div>

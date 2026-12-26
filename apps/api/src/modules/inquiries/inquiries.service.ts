@@ -2,53 +2,52 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type {
   CreateInquiryInput,
+  GrievanceCategory,
   InquiryStatus,
   InquiryType,
   UpdateInquiryInput,
 } from '@propnexa/shared';
 import { AppError } from '../../common/errors/app-error';
+import { PostgresThrottlerStorage } from '../../common/throttling/postgres-throttler.storage';
 import { DRIZZLE_DB, type Database } from '../../db/db.module';
 import { partnershipInquiries, users } from '../../db/schema';
 import type { RequestAuditMeta } from '../../common/http-request-meta';
 import type { AuthenticatedUser } from '../../common/types/authenticated-request';
 import { AuditService } from '../audit/audit.service';
 
-interface RateWindow {
-  timestamps: number[];
-}
-
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_BY_IP = 20;
 const MAX_BY_PHONE = 5;
+const GRIEVANCE_SLA_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class InquiriesService {
-  private readonly ipWindows = new Map<string, RateWindow>();
-  private readonly phoneWindows = new Map<string, RateWindow>();
-
   constructor(
     @Inject(DRIZZLE_DB) private readonly db: Database,
     private readonly audit: AuditService,
+    private readonly rateLimitStorage: PostgresThrottlerStorage,
   ) {}
 
-  private assertRateLimit(map: Map<string, RateWindow>, key: string, max: number): void {
-    const now = Date.now();
-    const window = map.get(key) ?? { timestamps: [] };
-    window.timestamps = window.timestamps.filter((timestamp) => now - timestamp < WINDOW_MS);
-    if (window.timestamps.length >= max) {
-      map.set(key, window);
+  private async assertRateLimit(scope: string, key: string, max: number): Promise<void> {
+    const record = await this.rateLimitStorage.increment(key, WINDOW_MS, max, 0, scope);
+    if (record.totalHits > max) {
       throw new AppError('RATE_LIMITED', 'Too many inquiry submissions. Please try again later.');
     }
-    window.timestamps.push(now);
-    map.set(key, window);
   }
 
   async createPublicInquiry(
     input: CreateInquiryInput,
     meta: RequestAuditMeta & { ipAddress: string | null },
   ) {
-    this.assertRateLimit(this.ipWindows, meta.ipAddress ?? 'unknown', MAX_BY_IP);
-    this.assertRateLimit(this.phoneWindows, input.phone, MAX_BY_PHONE);
+    await this.assertRateLimit('inquiry_ip', meta.ipAddress ?? 'unknown', MAX_BY_IP);
+    await this.assertRateLimit('inquiry_phone', input.phone, MAX_BY_PHONE);
+
+    const grievanceCategory: GrievanceCategory | null = input.grievanceCategory ?? null;
+    const grievanceSlaDueAt =
+      grievanceCategory !== null
+        ? new Date(Date.now() + GRIEVANCE_SLA_DAYS * DAY_MS)
+        : null;
 
     const [created] = await this.db
       .insert(partnershipInquiries)
@@ -61,6 +60,12 @@ export class InquiriesService {
         cityName: input.cityName?.trim() || null,
         message: input.message?.trim() || null,
         status: 'NEW',
+        grievanceCategory,
+        grievanceTicketCode:
+          grievanceCategory !== null
+            ? sql`'PNX-G-' || TO_CHAR(NOW() AT TIME ZONE 'Asia/Kolkata', 'YYYY') || '-' || LPAD(nextval('seq_grievance_code')::TEXT, 6, '0')`
+            : null,
+        grievanceSlaDueAt,
       })
       .returning();
 
@@ -73,6 +78,10 @@ export class InquiriesService {
       afterJson: {
         inquiryType: created.inquiryType,
         status: created.status,
+        grievanceCategory: created.grievanceCategory,
+        grievanceTicketCode: created.grievanceTicketCode,
+        grievanceSlaDueAt: created.grievanceSlaDueAt?.toISOString() ?? null,
+        grievanceSlaDays: created.grievanceCategory ? GRIEVANCE_SLA_DAYS : null,
       },
       requestId: meta.requestId,
       ipAddress: meta.ipAddress,
@@ -83,12 +92,16 @@ export class InquiriesService {
       inquiryType: created.inquiryType,
       status: created.status,
       createdAt: created.createdAt.toISOString(),
+      grievanceCategory: created.grievanceCategory,
+      grievanceTicketCode: created.grievanceTicketCode,
+      grievanceSlaDueAt: created.grievanceSlaDueAt?.toISOString() ?? null,
     };
   }
 
   async listInquiries(query: {
     status?: InquiryStatus;
     inquiryType?: InquiryType;
+    grievanceCategory?: GrievanceCategory;
     page?: number;
     limit?: number;
   }) {
@@ -98,6 +111,9 @@ export class InquiriesService {
     if (query.status) conditions.push(eq(partnershipInquiries.status, query.status));
     if (query.inquiryType) {
       conditions.push(eq(partnershipInquiries.inquiryType, query.inquiryType));
+    }
+    if (query.grievanceCategory) {
+      conditions.push(eq(partnershipInquiries.grievanceCategory, query.grievanceCategory));
     }
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -113,6 +129,9 @@ export class InquiriesService {
         message: partnershipInquiries.message,
         status: partnershipInquiries.status,
         assignedToUserId: partnershipInquiries.assignedToUserId,
+        grievanceCategory: partnershipInquiries.grievanceCategory,
+        grievanceTicketCode: partnershipInquiries.grievanceTicketCode,
+        grievanceSlaDueAt: partnershipInquiries.grievanceSlaDueAt,
         constructorAssignedName: users.fullName,
         createdAt: partnershipInquiries.createdAt,
         updatedAt: partnershipInquiries.updatedAt,
@@ -143,6 +162,9 @@ export class InquiriesService {
         status: row.status,
         assignedToUserId: row.assignedToUserId,
         assignedToName: row.constructorAssignedName,
+        grievanceCategory: row.grievanceCategory,
+        grievanceTicketCode: row.grievanceTicketCode,
+        grievanceSlaDueAt: row.grievanceSlaDueAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
         updatedAt: row.updatedAt.toISOString(),
       })),
@@ -217,6 +239,9 @@ export class InquiriesService {
       inquiryType: updated.inquiryType,
       status: updated.status,
       assignedToUserId: updated.assignedToUserId,
+      grievanceCategory: updated.grievanceCategory,
+      grievanceTicketCode: updated.grievanceTicketCode,
+      grievanceSlaDueAt: updated.grievanceSlaDueAt?.toISOString() ?? null,
       updatedAt: updated.updatedAt.toISOString(),
     };
   }

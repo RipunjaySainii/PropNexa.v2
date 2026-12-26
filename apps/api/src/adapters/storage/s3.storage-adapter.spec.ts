@@ -109,6 +109,30 @@ describe('S3StorageAdapter', () => {
     expect(() => new S3StorageAdapter({ region: 'ap-south-1', bucket: '' }, fake.client)).toThrow();
   });
 
+  it('generates SigV4 presigned upload and download URLs', async () => {
+    const adapter = new S3StorageAdapter({
+      region: 'ap-south-1',
+      bucket: 'propnexa-private-docs',
+      accessKeyId: 'AKIAEXAMPLE123456',
+      secretAccessKey: 'secret-key-example-1234567890',
+    });
+
+    const upload = await adapter.getPresignedUploadUrl({
+      key: 'users/u1/brochure.pdf',
+      contentType: 'application/pdf',
+      expiresInSeconds: 300,
+    });
+    expect(upload.key).toBe('users/u1/brochure.pdf');
+    expect(upload.expiresInSeconds).toBe(300);
+    expect(upload.url).toContain('https://propnexa-private-docs.s3.ap-south-1.amazonaws.com/users/u1/brochure.pdf?');
+    expect(upload.url).toContain('X-Amz-Algorithm=AWS4-HMAC-SHA256');
+    expect(upload.url).toContain('X-Amz-Signature=');
+
+    const download = await adapter.getPresignedDownloadUrl('users/u1/brochure.pdf', 120);
+    expect(download.expiresInSeconds).toBe(120);
+    expect(download.url).toContain('X-Amz-SignedHeaders=host');
+  });
+
   it('selects local or S3 adapters from config', () => {
     const baseEnv = {
       STORAGE_DRIVER: 'local',

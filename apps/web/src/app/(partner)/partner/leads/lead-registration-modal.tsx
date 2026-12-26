@@ -8,6 +8,7 @@ import type {
   ConsentOtpResponse,
 } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PrivacyPurposeNotice } from '@/components/privacy-purpose-notice';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -330,9 +331,7 @@ export function LeadRegistrationModal({
                     placeholder="9876543210 or +919876543210"
                     autoComplete="off"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Normalized to E.164 before consent matching.
-                  </p>
+                  <PrivacyPurposeNotice purpose="The buyer's phone number is normalized and used only to send the consent OTP and register this lead." />
                 </div>
 
                 <div className="space-y-1.5">
@@ -439,6 +438,7 @@ export function LeadRegistrationModal({
                   the latest 6-digit code. The OTP is verified and consumed atomically when you
                   register the lead.
                 </p>
+                <PrivacyPurposeNotice purpose="The consent OTP verifies the buyer's notice acknowledgement and is used only for this lead registration." />
               </div>
 
               <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">

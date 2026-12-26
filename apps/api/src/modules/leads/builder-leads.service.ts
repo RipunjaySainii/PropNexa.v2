@@ -28,6 +28,7 @@ import {
   leadStatusHistory,
   leads,
   projects,
+  users,
 } from '../../db/schema';
 import { AuditService } from '../audit/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -289,6 +290,42 @@ export class BuilderLeadsService {
         ),
       );
 
+    const projectAnalyticsRows = await this.db
+      .select({
+        projectId: projects.id,
+        projectTitle: projects.title,
+        projectSlug: projects.slug,
+        approvalStatus: projects.approvalStatus,
+        totalLeads: sql<number>`count(${leads.id})::int`,
+        acceptedLeads: sql<number>`count(${leads.id}) filter (where ${leads.status} in ('ACCEPTED', 'SITE_VISIT', 'NEGOTIATION', 'BOOKED'))::int`,
+        bookedLeads: sql<number>`count(${leads.id}) filter (where ${leads.status} = 'BOOKED')::int`,
+        rejectedOrExpiredLeads: sql<number>`count(${leads.id}) filter (where ${leads.status} in ('REJECTED', 'EXPIRED'))::int`,
+      })
+      .from(projects)
+      .leftJoin(leads, eq(leads.projectId, projects.id))
+      .where(inArray(projects.builderId, builderIds))
+      .groupBy(projects.id, projects.title, projects.slug, projects.approvalStatus)
+      .orderBy(desc(sql`count(${leads.id})`), asc(projects.title));
+
+    const partnerPerformanceRows = await this.db
+      .select({
+        partnerUserId: leads.partnerUserId,
+        partnerName: users.fullName,
+        totalLeads: sql<number>`count(*)::int`,
+        acceptedLeads: sql<number>`count(*) filter (where ${leads.status} in ('ACCEPTED', 'SITE_VISIT', 'NEGOTIATION', 'BOOKED'))::int`,
+        bookedLeads: sql<number>`count(*) filter (where ${leads.status} = 'BOOKED')::int`,
+      })
+      .from(leads)
+      .innerJoin(users, eq(leads.partnerUserId, users.id))
+      .where(inArray(leads.builderId, builderIds))
+      .groupBy(leads.partnerUserId, users.fullName)
+      .orderBy(
+        desc(sql`count(*) filter (where ${leads.status} = 'BOOKED')`),
+        desc(sql`count(*)`),
+        asc(users.fullName),
+      )
+      .limit(20);
+
     return {
       generatedAt: now.toISOString(),
       metrics: {
@@ -310,6 +347,33 @@ export class BuilderLeadsService {
           slaDueAt: row.slaDueAt.toISOString(),
           overdue: diffMs < 0,
           minutesRemaining: Math.floor(diffMs / 60000),
+        };
+      }),
+      projectAnalytics: projectAnalyticsRows.map((row) => {
+        const total = Number(row.totalLeads ?? 0);
+        const booked = Number(row.bookedLeads ?? 0);
+        return {
+          projectId: row.projectId,
+          projectTitle: row.projectTitle,
+          projectSlug: row.projectSlug,
+          approvalStatus: row.approvalStatus,
+          totalLeads: total,
+          acceptedLeads: Number(row.acceptedLeads ?? 0),
+          bookedLeads: booked,
+          rejectedOrExpiredLeads: Number(row.rejectedOrExpiredLeads ?? 0),
+          conversionRateBps: total > 0 ? Math.round((booked * 10000) / total) : 0,
+        };
+      }),
+      partnerPerformance: partnerPerformanceRows.map((row) => {
+        const total = Number(row.totalLeads ?? 0);
+        const booked = Number(row.bookedLeads ?? 0);
+        return {
+          partnerUserId: row.partnerUserId,
+          partnerName: row.partnerName,
+          totalLeads: total,
+          acceptedLeads: Number(row.acceptedLeads ?? 0),
+          bookedLeads: booked,
+          conversionRateBps: total > 0 ? Math.round((booked * 10000) / total) : 0,
         };
       }),
     };

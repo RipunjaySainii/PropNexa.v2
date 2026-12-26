@@ -62,6 +62,7 @@ export const ADMIN_TABS = [
   { href: '/admin/bookings', label: 'Bookings' },
   { href: '/admin/ledger', label: 'Ledger' },
   { href: '/admin/disputes', label: 'Disputes' },
+  { href: '/admin/data-rights', label: 'Data rights' },
   { href: '/admin/compliance', label: 'Compliance' },
   { href: '/admin/audit', label: 'Audit' },
 ];

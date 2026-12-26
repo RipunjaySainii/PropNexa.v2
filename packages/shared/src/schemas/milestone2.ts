@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GRIEVANCE_CATEGORIES, INQUIRY_STATUSES } from '../enums.js';
 import { e164PhoneSchema, uuidSchema } from './common.js';
 
 export const POSSESSION_STATUSES = [
@@ -26,9 +27,6 @@ export type AvailabilityStatus = (typeof AVAILABILITY_STATUSES)[number];
 
 export const INQUIRY_TYPES = ['BUILDER', 'DEALER', 'FREELANCER', 'GENERAL'] as const;
 export type InquiryType = (typeof INQUIRY_TYPES)[number];
-
-export const INQUIRY_STATUSES = ['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED'] as const;
-export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
 
 export const DOCUMENT_OWNER_TYPES = [
   'USER',
@@ -101,27 +99,38 @@ export const publicProjectsQuerySchema = z.strictObject({
 });
 export type PublicProjectsQueryInput = z.infer<typeof publicProjectsQuerySchema>;
 
-export const createInquirySchema = z.strictObject({
-  inquiryType: z.enum(INQUIRY_TYPES),
-  fullName: z.string().trim().min(2).max(160),
-  companyName: z.preprocess(
-    (value) => (value === '' || value === undefined ? undefined : value),
-    z.string().trim().max(200).optional(),
-  ),
-  phone: e164PhoneSchema,
-  email: z.preprocess(
-    (value) => (value === '' || value === undefined ? undefined : value),
-    z.email().max(320).optional(),
-  ),
-  cityName: z.preprocess(
-    (value) => (value === '' || value === undefined ? undefined : value),
-    z.string().trim().max(100).optional(),
-  ),
-  message: z.preprocess(
-    (value) => (value === '' || value === undefined ? undefined : value),
-    z.string().trim().max(4000).optional(),
-  ),
-});
+export const createInquirySchema = z
+  .strictObject({
+    inquiryType: z.enum(INQUIRY_TYPES),
+    fullName: z.string().trim().min(2).max(160),
+    companyName: z.preprocess(
+      (value) => (value === '' || value === undefined ? undefined : value),
+      z.string().trim().max(200).optional(),
+    ),
+    phone: e164PhoneSchema,
+    email: z.preprocess(
+      (value) => (value === '' || value === undefined ? undefined : value),
+      z.email().max(320).optional(),
+    ),
+    cityName: z.preprocess(
+      (value) => (value === '' || value === undefined ? undefined : value),
+      z.string().trim().max(100).optional(),
+    ),
+    message: z.preprocess(
+      (value) => (value === '' || value === undefined ? undefined : value),
+      z.string().trim().max(4000).optional(),
+    ),
+    grievanceCategory: emptyToUndefined(z.enum(GRIEVANCE_CATEGORIES)),
+  })
+  .superRefine((value, ctx) => {
+    if (value.grievanceCategory && value.inquiryType !== 'GENERAL') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['grievanceCategory'],
+        message: 'Grievance categories are only accepted on GENERAL inquiries.',
+      });
+    }
+  });
 export type CreateInquiryInput = z.infer<typeof createInquirySchema>;
 
 export const updateInquirySchema = z.strictObject({

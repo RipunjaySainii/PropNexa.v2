@@ -34,8 +34,7 @@ const SECTIONS = [
   {
     heading: '4. Consent and lawful processing',
     body: [
-      'By registering or submitting a form, you consent to the processing described here. Buyer consent for lead registration, when introduced, requires explicit OTP verification with itemised purpose text rather than a checkbox alone.',
-      'You may withdraw consent for optional profile details by updating your profile or contacting operations, subject to records we must retain for audit and compliance.',
+      'By registering or submitting a form, you consent to the processing described here. Buyer lead consent requires explicit OTP verification against itemised purpose text rather than a checkbox alone. A partner may withdraw buyer consent once from the lead page; withdrawal is one-way and the original consent timestamp is retained for compliance.',
     ],
   },
   {
@@ -60,7 +59,8 @@ const SECTIONS = [
   {
     heading: '8. Your rights and grievances',
     body: [
-      'You may request access to or correction of your personal information, ask questions about processing, or raise a privacy grievance through our grievance redressal page. We will respond using the contact details associated with your account or inquiry.',
+      'You may request access to or correction of your personal information, request erasure where records are not required to be retained, withdraw optional consent, ask questions about processing, or raise a privacy grievance. Partners can track consent withdrawal and submit data-rights requests from the partner portal; everyone can use our grievance redressal page. We will respond using the contact details associated with your account or inquiry.',
+      'Withdrawing buyer consent is one-way: once recorded, the consent timestamp is retained for audit and compliance and cannot be reinstated. Immutable commission ledger entries, commercial terms snapshots, status history and audit logs are never deleted.',
     ],
   },
 ];

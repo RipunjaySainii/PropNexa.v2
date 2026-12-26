@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PrivacyPurposeNotice } from '@/components/privacy-purpose-notice';
 import { PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/components/auth-provider';
@@ -648,6 +649,7 @@ export function PartnerProfileClient() {
                   <FileUp className="h-4 w-4 text-emerald" />
                   Upload a document
                 </h3>
+                <PrivacyPurposeNotice purpose="KYC documents, PAN details and payout information are used only to verify identity, meet compliance obligations and process commission payouts. Access is restricted to authorised operations reviewers." />
                 {uploadError ? <ApiErrorAlert error={uploadError} /> : null}
                 {uploadSuccess ? <Alert variant="success">{uploadSuccess}</Alert> : null}
                 <div className="grid gap-3 sm:grid-cols-2">

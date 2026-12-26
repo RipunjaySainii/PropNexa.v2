@@ -61,6 +61,57 @@ export class FilesService {
     };
   }
 
+  async presignUpload(
+    user: AuthenticatedUser,
+    input: { mimeType: string; sizeBytes: number; filename: string },
+  ) {
+    const mimeType = input.mimeType.trim().toLowerCase();
+    if (!isAllowedDocumentMimeType(mimeType)) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'Unsupported file MIME type. Allowed: PDF, PNG, JPEG, WEBP.',
+      );
+    }
+    if (input.sizeBytes <= 0 || input.sizeBytes > MAX_UPLOAD_BYTES) {
+      throw new AppError(
+        'VALIDATION_ERROR',
+        `File size must be between 1 byte and ${MAX_UPLOAD_BYTES} bytes.`,
+      );
+    }
+    const extMap: Record<string, string> = {
+      'application/pdf': 'pdf',
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+    };
+    const ext = extMap[mimeType] ?? 'bin';
+    const storageKey = `users/${user.userId}/${crypto.randomUUID()}.${ext}`;
+    const expiresInSeconds = 300;
+
+    if (this.storage.getPresignedUploadUrl) {
+      const presigned = await this.storage.getPresignedUploadUrl({
+        key: storageKey,
+        contentType: mimeType,
+        expiresInSeconds,
+      });
+      return {
+        mode: 's3_presigned' as const,
+        uploadUrl: presigned.url,
+        storageKey: presigned.key,
+        contentType: mimeType,
+        expiresInSeconds: presigned.expiresInSeconds,
+      };
+    }
+
+    return {
+      mode: 'direct_upload' as const,
+      uploadPath: '/api/v1/files/upload',
+      storageKey,
+      contentType: mimeType,
+      expiresInSeconds,
+    };
+  }
+
   async assertOwnedStorageKey(storageKey: string, userId: string): Promise<void> {
     assertUploadKeyBelongsToUser(storageKey, userId);
     const exists = await this.storage.exists(storageKey);

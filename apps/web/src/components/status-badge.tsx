@@ -13,9 +13,11 @@ const EMERALD = new Set([
   'BOOKED',
   'RESOLVED',
   'RESOLVED_UPHELD',
+  'COMPLETED',
 ]);
 const AMBER = new Set([
   'PENDING',
+  'IN_REVIEW',
   'PENDING_REVIEW',
   'NEEDS_REUPLOAD',
   'LIMITED',

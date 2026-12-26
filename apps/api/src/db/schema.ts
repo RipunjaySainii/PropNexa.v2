@@ -180,6 +180,25 @@ export const inquiryStatusEnum = pgEnum('inquiry_status', [
   'CONVERTED',
   'CLOSED',
 ]);
+export const grievanceCategoryEnum = pgEnum('grievance_category', [
+  'DATA_PRIVACY',
+  'CONSENT_WITHDRAWAL',
+  'COMMISSION',
+  'BOOKING',
+  'RERA_DISCLOSURE',
+  'OTHER',
+]);
+export const dataRightsRequestTypeEnum = pgEnum('data_rights_request_type', [
+  'ERASURE',
+  'CORRECTION',
+  'CONSENT_WITHDRAWAL',
+]);
+export const dataRightsRequestStatusEnum = pgEnum('data_rights_request_status', [
+  'PENDING',
+  'IN_REVIEW',
+  'COMPLETED',
+  'REJECTED',
+]);
 export const ticketStatusEnum = pgEnum('ticket_status', [
   'OPEN',
   'IN_PROGRESS',
@@ -614,6 +633,24 @@ export const projectMedia = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (table) => [index('idx_project_media_project').on(table.projectId, table.sortOrder)],
+);
+
+export const partnerSavedProjects = pgTable(
+  'partner_saved_projects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    partnerUserId: uuid('partner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_partner_saved_project').on(table.partnerUserId, table.projectId),
+    index('idx_partner_saved_projects_user').on(table.partnerUserId, table.createdAt),
+  ],
 );
 
 export const partnerTiersConfig = pgTable(
@@ -1063,20 +1100,59 @@ export const partnerCommissionSummaryView = pgView('v_partner_commission_summary
 // 7. PUBLIC INQUIRIES, SUPPORT, NOTIFICATIONS & AUDIT LOGS
 // =============================================================================
 
-export const partnershipInquiries = pgTable('partnership_inquiries', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  inquiryType: inquiryTypeEnum('inquiry_type').notNull(),
-  fullName: varchar('full_name', { length: 160 }).notNull(),
-  companyName: varchar('company_name', { length: 200 }),
-  phoneE164: varchar('phone_e164', { length: 16 }).notNull(),
-  email: citext('email'),
-  cityName: varchar('city_name', { length: 100 }),
-  message: text('message'),
-  status: inquiryStatusEnum('status').notNull().default('NEW'),
-  assignedToUserId: uuid('assigned_to_user_id').references(() => users.id),
-  createdAt: timestamptz('created_at').notNull().defaultNow(),
-  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
-});
+export const partnershipInquiries = pgTable(
+  'partnership_inquiries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    inquiryType: inquiryTypeEnum('inquiry_type').notNull(),
+    fullName: varchar('full_name', { length: 160 }).notNull(),
+    companyName: varchar('company_name', { length: 200 }),
+    phoneE164: varchar('phone_e164', { length: 16 }).notNull(),
+    email: citext('email'),
+    cityName: varchar('city_name', { length: 100 }),
+    message: text('message'),
+    status: inquiryStatusEnum('status').notNull().default('NEW'),
+    assignedToUserId: uuid('assigned_to_user_id').references(() => users.id),
+    grievanceCategory: grievanceCategoryEnum('grievance_category'),
+    grievanceTicketCode: varchar('grievance_ticket_code', { length: 32 }),
+    grievanceSlaDueAt: timestamptz('grievance_sla_due_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_inquiry_grievance_ticket_code')
+      .on(table.grievanceTicketCode)
+      .where(sql`${table.grievanceTicketCode} IS NOT NULL`),
+    index('idx_inquiries_grievance_category')
+      .on(table.grievanceCategory, table.createdAt.desc())
+      .where(sql`${table.grievanceCategory} IS NOT NULL`),
+  ],
+);
+
+export const dataRightsRequests = pgTable(
+  'data_rights_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requesterUserId: uuid('requester_user_id')
+      .notNull()
+      .references(() => users.id),
+    requesterRole: userRoleEnum('requester_role').notNull(),
+    leadId: uuid('lead_id').references(() => leads.id),
+    requestType: dataRightsRequestTypeEnum('request_type').notNull(),
+    status: dataRightsRequestStatusEnum('status').notNull().default('PENDING'),
+    notes: text('notes').notNull(),
+    resolutionNotes: text('resolution_notes'),
+    reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id),
+    reviewedAt: timestamptz('reviewed_at'),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_data_rights_requests_requester').on(table.requesterUserId, table.createdAt.desc()),
+    index('idx_data_rights_requests_status').on(table.status, table.createdAt),
+    index('idx_data_rights_requests_type').on(table.requestType, table.createdAt.desc()),
+  ],
+);
 
 export const supportTickets = pgTable('support_tickets', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -1141,6 +1217,18 @@ export const auditLogs = pgTable(
     index('idx_audit_entity').on(table.entityType, table.entityId, table.createdAt.desc()),
     index('idx_audit_actor').on(table.actorUserId, table.createdAt.desc()),
   ],
+);
+
+export const rateLimitBuckets = pgTable(
+  'rate_limit_buckets',
+  {
+    bucketKey: text('bucket_key').primaryKey(),
+    hitCount: integer('hit_count').notNull().default(1),
+    expiresAt: timestamptz('expires_at').notNull(),
+    blockedUntil: timestamptz('blocked_until'),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  (table) => [index('idx_rate_limit_buckets_expires').on(table.expiresAt)],
 );
 
 export type UserRow = typeof users.$inferSelect;

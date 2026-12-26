@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -8,8 +9,11 @@ import {
   Clock,
   FileText,
   Lock,
+  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import type { ConsentWithdrawalResponseDto } from '@propnexa/shared';
+import { ApiErrorAlert } from '@/components/api-error-alert';
 import { PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert } from '@/components/ui/alert';
@@ -23,6 +27,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { apiRequest } from '@/lib/api-client';
 import {
   formatBps,
   formatDateTime,
@@ -48,6 +55,37 @@ export function PartnerLeadDetailClient({ leadId }: { leadId: string }) {
   const { data, error, loading, reload } = usePortalData<PartnerLeadDetailDto>(
     `/partner/leads/${leadId}`,
   );
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<unknown>(null);
+  const [withdrawSuccess, setWithdrawSuccess] = useState<string | null>(null);
+
+  async function handleWithdrawConsent(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setWithdrawError(null);
+    setWithdrawSuccess(null);
+    setWithdrawing(true);
+    try {
+      const result = await apiRequest<ConsentWithdrawalResponseDto>(
+        `/partner/leads/${leadId}/consent/withdraw`,
+        {
+          method: 'POST',
+          body: withdrawReason.trim() ? { reason: withdrawReason.trim() } : {},
+        },
+      );
+      setWithdrawSuccess(
+        result.alreadyWithdrawn
+          ? `Consent was already withdrawn on ${formatDateTime(result.withdrawnAt)}. No further change was recorded.`
+          : `Buyer consent withdrawn on ${formatDateTime(result.withdrawnAt)}. This action is one-way.`,
+      );
+      setWithdrawReason('');
+      reload();
+    } catch (err) {
+      setWithdrawError(err);
+    } finally {
+      setWithdrawing(false);
+    }
+  }
 
   if (loading && !data) {
     return <PortalLoadingState message="Loading lead snapshot and timeline…" />;
@@ -263,6 +301,43 @@ export function PartnerLeadDetailClient({ leadId }: { leadId: string }) {
                   <p className="mt-1 whitespace-pre-line rounded-lg border border-border bg-background/50 p-3 text-xs leading-relaxed text-navy">
                     {consent.purposeTextSnapshot}
                   </p>
+                </div>
+                <div className="space-y-2 border-t border-border pt-3">
+                  {withdrawError ? <ApiErrorAlert error={withdrawError} /> : null}
+                  {withdrawSuccess ? <Alert variant="success">{withdrawSuccess}</Alert> : null}
+                  {consent.withdrawnAt ? (
+                    <Alert variant="warning">
+                      Consent was withdrawn on{' '}
+                      <span className="font-medium tabular-nums">
+                        {formatDateTime(consent.withdrawnAt)}
+                      </span>
+                      . Withdrawal is one-way; immutable ledger, commercial terms and audit records
+                      are retained.
+                    </Alert>
+                  ) : (
+                    <form onSubmit={handleWithdrawConsent} className="space-y-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`withdraw-reason-${lead.id}`} className="text-xs">
+                          Withdrawal reason (optional)
+                        </Label>
+                        <Input
+                          id={`withdraw-reason-${lead.id}`}
+                          value={withdrawReason}
+                          onChange={(event) => setWithdrawReason(event.target.value)}
+                          maxLength={500}
+                          placeholder="Recorded in the audit trail"
+                        />
+                      </div>
+                      <Button type="submit" variant="destructive" size="sm" disabled={withdrawing}>
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        {withdrawing ? 'Withdrawing consent…' : 'Withdraw buyer consent'}
+                      </Button>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        One-way action: once withdrawn, consent cannot be reinstated. Ledger entries,
+                        commercial terms snapshots and audit logs are never deleted.
+                      </p>
+                    </form>
+                  )}
                 </div>
               </div>
             ) : (

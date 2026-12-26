@@ -1,8 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
 import {
+  buildSimplePdfReport,
+  contentDispositionAttachment,
+  csvRangeFilename,
   paiseToInrString,
+  resolveExportDateRange,
+  serializeCsv,
   type AdminLedgerListQueryInput,
+  type CsvExportQueryInput,
   type ManualLedgerEntryInput,
   type ManualLedgerEntryType,
   type PartnerLedgerListQueryInput,
@@ -13,6 +19,7 @@ import type { RequestAuditMeta } from '../../common/http-request-meta';
 import type { AuthenticatedUser } from '../../common/types/authenticated-request';
 import { DRIZZLE_DB, type Database } from '../../db/db.module';
 import {
+  agencies,
   bookings,
   commissionLedgerEntries,
   leads,
@@ -319,8 +326,8 @@ export class LedgerService {
     };
   }
 
-  async exportPartnerLedgerCsv(partnerUserId: string): Promise<string> {
-    const rows = await this.db
+  private async fetchPartnerLedgerExportRows(partnerUserId: string) {
+    return this.db
       .select({
         entry: commissionLedgerEntries,
         bookingCode: bookings.bookingCode,
@@ -329,8 +336,15 @@ export class LedgerService {
       .innerJoin(bookings, eq(commissionLedgerEntries.bookingId, bookings.id))
       .where(eq(commissionLedgerEntries.partnerUserId, partnerUserId))
       .orderBy(asc(commissionLedgerEntries.entrySeq));
+  }
 
-    const header = [
+  async exportPartnerLedgerCsv(
+    partner: AuthenticatedUser,
+    meta: RequestAuditMeta,
+  ): Promise<{ csv: string; filename: string; rowCount: number }> {
+    const rows = await this.fetchPartnerLedgerExportRows(partner.userId);
+
+    const headers = [
       'Booking Code',
       'Entry Type',
       'Bucket',
@@ -341,25 +355,288 @@ export class LedgerService {
       'Payment UTR Reference',
       'Created At',
     ];
-    const lines = [header.join(',')];
-    for (const row of rows) {
+    const csvRows = rows.map((row) => {
       const entry = row.entry;
-      lines.push(
-        [
+      return [
+        row.bookingCode,
+        entry.entryType,
+        entry.bucket,
+        paiseToInrString(entry.amountPaise),
+        entry.amountPaise.toString(),
+        entry.reason,
+        entry.invoiceReference,
+        entry.paymentUtrReference,
+        entry.createdAt.toISOString(),
+      ] as const;
+    });
+    const csv = serializeCsv(headers, csvRows);
+    const date = new Date().toISOString().slice(0, 10);
+    const filename = `propnexa-commission-statement-${date}.csv`;
+    await this.audit.log({
+      actorUserId: partner.userId,
+      actorRole: partner.role,
+      action: 'PARTNER_LEDGER_EXPORTED',
+      entityType: 'commission_ledger_export',
+      entityId: partner.userId,
+      afterJson: {
+        exportType: 'PARTNER_COMMISSION_STATEMENT',
+        actorUserId: partner.userId,
+        actorRole: partner.role,
+        filter: { partnerUserId: partner.userId, from: null, to: null },
+        rowCount: rows.length,
+        requestId: meta.requestId,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return { csv, filename, rowCount: rows.length };
+  }
+
+  private async fetchAdminLedgerGstRows(range: {
+    fromTimestamp: Date;
+    toExclusiveTimestamp: Date;
+  }) {
+    return this.db
+      .select({
+        partnerUserId: commissionLedgerEntries.partnerUserId,
+        partnerFullName: users.fullName,
+        partnerEmail: users.email,
+        agencyId: commissionLedgerEntries.agencyId,
+        agencyLegalName: agencies.legalName,
+        agencyGstin: agencies.gstin,
+        entryCount: sql<number>`count(*)::int`,
+        receivedFromBuilderPaise: sql<string>`coalesce(sum(${commissionLedgerEntries.amountPaise}) filter (where ${commissionLedgerEntries.entryType} = 'RECEIVED_FROM_BUILDER'), 0)::text`,
+        tdsDeductionPaise: sql<string>`coalesce(sum(${commissionLedgerEntries.amountPaise}) filter (where ${commissionLedgerEntries.entryType} = 'TDS_DEDUCTION'), 0)::text`,
+        gstComponentPaise: sql<string>`coalesce(sum(${commissionLedgerEntries.amountPaise}) filter (where ${commissionLedgerEntries.entryType} = 'GST_COMPONENT'), 0)::text`,
+        paidToPartnerPaise: sql<string>`coalesce(sum(${commissionLedgerEntries.amountPaise}) filter (where ${commissionLedgerEntries.entryType} = 'PAID_TO_PARTNER'), 0)::text`,
+        netLedgerMovementPaise: sql<string>`coalesce(sum(${commissionLedgerEntries.amountPaise}), 0)::text`,
+      })
+      .from(commissionLedgerEntries)
+      .innerJoin(users, eq(commissionLedgerEntries.partnerUserId, users.id))
+      .leftJoin(agencies, eq(commissionLedgerEntries.agencyId, agencies.id))
+      .where(
+        and(
+          gte(commissionLedgerEntries.createdAt, range.fromTimestamp),
+          lt(commissionLedgerEntries.createdAt, range.toExclusiveTimestamp),
+        ),
+      )
+      .groupBy(
+        commissionLedgerEntries.partnerUserId,
+        users.fullName,
+        users.email,
+        commissionLedgerEntries.agencyId,
+        agencies.legalName,
+        agencies.gstin,
+      )
+      .orderBy(asc(users.fullName), asc(commissionLedgerEntries.partnerUserId));
+  }
+
+  async exportAdminLedgerGstCsv(
+    admin: AuthenticatedUser,
+    query: CsvExportQueryInput,
+    meta: RequestAuditMeta,
+  ): Promise<{ csv: string; filename: string; rowCount: number }> {
+    const range = resolveExportDateRange({ from: query.from, to: query.to });
+    const rows = await this.fetchAdminLedgerGstRows(range);
+
+    const headers = [
+      'Partner User ID',
+      'Partner Name',
+      'Partner Email',
+      'Agency ID',
+      'Agency Legal Name',
+      'Agency GSTIN',
+      'Entry Count',
+      'Received From Builder (INR)',
+      'Received From Builder (Paise)',
+      'TDS Deduction (INR)',
+      'TDS Deduction (Paise)',
+      'GST Component (INR)',
+      'GST Component (Paise)',
+      'Paid To Partner (INR)',
+      'Paid To Partner (Paise)',
+      'Net Ledger Movement (INR)',
+      'Net Ledger Movement (Paise)',
+    ];
+    const formatAmount = (value: string): [string, string] => {
+      const paise = BigInt(value);
+      return [paiseToInrString(paise), paise.toString()];
+    };
+    const csvRows = rows.map((row) => {
+      const received = formatAmount(row.receivedFromBuilderPaise);
+      const tds = formatAmount(row.tdsDeductionPaise);
+      const gst = formatAmount(row.gstComponentPaise);
+      const paid = formatAmount(row.paidToPartnerPaise);
+      const net = formatAmount(row.netLedgerMovementPaise);
+      return [
+        row.partnerUserId,
+        row.partnerFullName,
+        row.partnerEmail,
+        row.agencyId,
+        row.agencyLegalName,
+        row.agencyGstin,
+        row.entryCount,
+        received[0],
+        received[1],
+        tds[0],
+        tds[1],
+        gst[0],
+        gst[1],
+        paid[0],
+        paid[1],
+        net[0],
+        net[1],
+      ] as const;
+    });
+    const csv = serializeCsv(headers, csvRows);
+    const filename = csvRangeFilename('propnexa-ledger-gst-summary', range.from, range.to);
+    await this.audit.log({
+      actorUserId: admin.userId,
+      actorRole: admin.role,
+      action: 'ADMIN_LEDGER_GST_EXPORTED',
+      entityType: 'commission_ledger_export',
+      entityId: `ledger-gst:${range.from}:${range.to}`,
+      afterJson: {
+        exportType: 'ADMIN_LEDGER_GST_SUMMARY',
+        actorUserId: admin.userId,
+        actorRole: admin.role,
+        filter: { from: range.from, to: range.to },
+        rowCount: rows.length,
+        requestId: meta.requestId,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return { csv, filename, rowCount: rows.length };
+  }
+
+  async exportPartnerLedgerPdf(
+    partner: AuthenticatedUser,
+    meta: RequestAuditMeta,
+  ): Promise<{ pdf: Buffer; filename: string; rowCount: number }> {
+    const rows = await this.fetchPartnerLedgerExportRows(partner.userId);
+    const [summary] = await this.db
+      .select()
+      .from(partnerCommissionSummaryView)
+      .where(eq(partnerCommissionSummaryView.partnerUserId, partner.userId))
+      .limit(1);
+
+    const generatedAt = new Date().toISOString();
+    const date = generatedAt.slice(0, 10);
+    const filename = `propnexa-commission-statement-${date}.pdf`;
+
+    const pdfBytes = buildSimplePdfReport({
+      title: 'PropNexa Partner Commission Statement',
+      subtitle: 'Append-only ledger statement (all amounts in INR)',
+      metadataLines: [
+        `Partner User ID: ${partner.userId}`,
+        `Generated At (UTC): ${generatedAt}`,
+        `Total Entries: ${rows.length}`,
+      ],
+      columns: [
+        { header: 'Booking Code', widthChars: 15 },
+        { header: 'Entry Type', widthChars: 21 },
+        { header: 'Bucket', widthChars: 19 },
+        { header: 'Amount (INR)', widthChars: 18, align: 'right' },
+        { header: 'Invoice / UTR', widthChars: 24 },
+        { header: 'Date (UTC)', widthChars: 12 },
+      ],
+      rows: rows.map((row) => {
+        const entry = row.entry;
+        const ref = [entry.invoiceReference, entry.paymentUtrReference]
+          .filter(Boolean)
+          .join(' / ');
+        return [
           row.bookingCode,
           entry.entryType,
           entry.bucket,
-          paiseToInrString(entry.amountPaise),
-          entry.amountPaise.toString(),
-          entry.reason,
-          entry.invoiceReference,
-          entry.paymentUtrReference,
-          entry.createdAt.toISOString(),
-        ]
-          .map(csvEscape)
-          .join(','),
-      );
-    }
-    return `${lines.join('\r\n')}\r\n`;
+          `INR ${paiseToInrString(entry.amountPaise)}`,
+          ref || '-',
+          entry.createdAt.toISOString().slice(0, 10),
+        ];
+      }),
+      footerLines: [
+        `Estimated: INR ${paiseToInrString(BigInt(summary?.estimatedRawPaise ?? '0'))} | Approved: INR ${paiseToInrString(BigInt(summary?.approvedPaise ?? '0'))} | Paid Out: INR ${paiseToInrString(BigInt(summary?.paidOutPaise ?? '0'))}`,
+        `Tax Deductions: INR ${paiseToInrString(BigInt(summary?.taxDeductionsPaise ?? '0'))} | Adjustments/Reversals: INR ${paiseToInrString(BigInt(summary?.adjustmentsReversalsPaise ?? '0'))} | Net Open Balance: INR ${paiseToInrString(BigInt(summary?.netOpenBalancePaise ?? '0'))}`,
+      ],
+    });
+
+    await this.audit.log({
+      actorUserId: partner.userId,
+      actorRole: partner.role,
+      action: 'PARTNER_LEDGER_PDF_EXPORTED',
+      entityType: 'commission_ledger_export',
+      entityId: partner.userId,
+      afterJson: {
+        exportType: 'PARTNER_COMMISSION_STATEMENT_PDF',
+        actorUserId: partner.userId,
+        actorRole: partner.role,
+        rowCount: rows.length,
+        requestId: meta.requestId,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+
+    return { pdf: Buffer.from(pdfBytes), filename, rowCount: rows.length };
+  }
+
+  async exportAdminLedgerGstPdf(
+    admin: AuthenticatedUser,
+    query: CsvExportQueryInput,
+    meta: RequestAuditMeta,
+  ): Promise<{ pdf: Buffer; filename: string; rowCount: number }> {
+    const range = resolveExportDateRange({ from: query.from, to: query.to });
+    const rows = await this.fetchAdminLedgerGstRows(range);
+    const generatedAt = new Date().toISOString();
+    const filename = `propnexa-ledger-gst-summary-${range.from}-to-${range.to}.pdf`;
+
+    const pdfBytes = buildSimplePdfReport({
+      title: 'PropNexa Admin Ledger & GST/TDS Summary',
+      subtitle: `Period: ${range.from} to ${range.to} (UTC)`,
+      metadataLines: [
+        `Exported By: ${admin.userId} (${admin.role})`,
+        `Generated At (UTC): ${generatedAt}`,
+        `Partners Included: ${rows.length}`,
+      ],
+      columns: [
+        { header: 'Partner Name', widthChars: 22 },
+        { header: 'Entries', widthChars: 8, align: 'right' },
+        { header: 'Received (INR)', widthChars: 17, align: 'right' },
+        { header: 'TDS (INR)', widthChars: 16, align: 'right' },
+        { header: 'GST (INR)', widthChars: 16, align: 'right' },
+        { header: 'Paid (INR)', widthChars: 17, align: 'right' },
+        { header: 'Net (INR)', widthChars: 17, align: 'right' },
+      ],
+      rows: rows.map((row) => [
+        row.partnerFullName,
+        String(row.entryCount),
+        `INR ${paiseToInrString(BigInt(row.receivedFromBuilderPaise))}`,
+        `INR ${paiseToInrString(BigInt(row.tdsDeductionPaise))}`,
+        `INR ${paiseToInrString(BigInt(row.gstComponentPaise))}`,
+        `INR ${paiseToInrString(BigInt(row.paidToPartnerPaise))}`,
+        `INR ${paiseToInrString(BigInt(row.netLedgerMovementPaise))}`,
+      ]),
+    });
+
+    await this.audit.log({
+      actorUserId: admin.userId,
+      actorRole: admin.role,
+      action: 'ADMIN_LEDGER_GST_PDF_EXPORTED',
+      entityType: 'commission_ledger_export',
+      entityId: `ledger-gst:${range.from}:${range.to}`,
+      afterJson: {
+        exportType: 'ADMIN_LEDGER_GST_SUMMARY_PDF',
+        actorUserId: admin.userId,
+        actorRole: admin.role,
+        filter: { from: range.from, to: range.to },
+        rowCount: rows.length,
+        requestId: meta.requestId,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+
+    return { pdf: Buffer.from(pdfBytes), filename, rowCount: rows.length };
   }
 }

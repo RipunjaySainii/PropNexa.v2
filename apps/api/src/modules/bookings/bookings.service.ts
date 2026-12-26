@@ -7,24 +7,31 @@ import {
   gte,
   ilike,
   inArray,
+  lt,
   ne,
   or,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import {
+  csvRangeFilename,
+  paiseToInrString,
+  resolveExportDateRange,
   resolvePartnerTier,
+  serializeCsv,
   type AdminBookingListQueryInput,
   type BookingListQueryInput,
   type CancelBookingInput,
   type ConfirmPayableInput,
   type CreateBookingInput,
+  type CsvExportQueryInput,
 } from '@propnexa/shared';
 import { AppError } from '../../common/errors/app-error';
 import type { RequestAuditMeta } from '../../common/http-request-meta';
 import type { AuthenticatedUser } from '../../common/types/authenticated-request';
 import { DRIZZLE_DB, type Database, type DbExecutor } from '../../db/db.module';
 import {
+  agencies,
   bookings,
   builderMembers,
   builders,
@@ -507,6 +514,158 @@ export class BookingsService {
       page,
       limit,
     });
+  }
+
+  async exportAdminBookingTransactionsCsv(
+    admin: AuthenticatedUser,
+    query: CsvExportQueryInput,
+    meta: RequestAuditMeta,
+  ): Promise<{ csv: string; filename: string; rowCount: number }> {
+    const range = resolveExportDateRange({ from: query.from, to: query.to });
+    const rows = await this.db
+      .select({
+        id: bookings.id,
+        bookingCode: bookings.bookingCode,
+        leadCode: leads.leadCode,
+        bookingDate: bookings.bookingDate,
+        status: bookings.status,
+        unitIdentifier: bookings.unitIdentifier,
+        projectTitle: projects.title,
+        builderBrandName: builders.brandName,
+        builderLegalName: builders.legalName,
+        partnerUserId: bookings.partnerUserId,
+        partnerFullName: users.fullName,
+        partnerEmail: users.email,
+        agencyId: bookings.agencyId,
+        agencyLegalName: agencies.legalName,
+        agencyGstin: agencies.gstin,
+        lockedCommissionRoute: bookings.lockedCommissionRoute,
+        lockedPartnerTier: bookings.lockedPartnerTier,
+        lockedBuilderCommissionBps: bookings.lockedBuilderCommissionBps,
+        lockedPlatformRetentionBps: bookings.lockedPlatformRetentionBps,
+        saleValuePaise: bookings.saleValuePaise,
+        bookingAmountPaise: bookings.bookingAmountPaise,
+        lockedGrossCommissionPaise: bookings.lockedGrossCommissionPaise,
+        lockedPlatformSharePaise: bookings.lockedPlatformSharePaise,
+        lockedPartnerGrossSharePaise: bookings.lockedPartnerGrossSharePaise,
+        createdAt: bookings.createdAt,
+        verifiedAt: bookings.verifiedAt,
+        cancelledAt: bookings.cancelledAt,
+        cancellationReason: bookings.cancellationReason,
+      })
+      .from(bookings)
+      .innerJoin(leads, eq(bookings.leadId, leads.id))
+      .innerJoin(projects, eq(bookings.projectId, projects.id))
+      .innerJoin(builders, eq(bookings.builderId, builders.id))
+      .innerJoin(users, eq(bookings.partnerUserId, users.id))
+      .leftJoin(agencies, eq(bookings.agencyId, agencies.id))
+      .where(
+        and(
+          gte(bookings.createdAt, range.fromTimestamp),
+          lt(bookings.createdAt, range.toExclusiveTimestamp),
+        ),
+      )
+      .orderBy(asc(bookings.createdAt), asc(bookings.bookingCode));
+
+    const inr = (value: bigint | null): string =>
+      value === null ? '' : paiseToInrString(value);
+    const paise = (value: bigint | null): string =>
+      value === null ? '' : value.toString();
+
+    const headers = [
+      'Booking ID',
+      'Booking Code',
+      'Lead Code',
+      'Booking Date',
+      'Booking Status',
+      'Unit Identifier',
+      'Project Title',
+      'Builder Brand Name',
+      'Builder Legal Name',
+      'Partner User ID',
+      'Partner Name',
+      'Partner Email',
+      'Agency ID',
+      'Agency Legal Name',
+      'Agency GSTIN',
+      'Commission Route',
+      'Locked Partner Tier',
+      'Locked Builder Commission (bps)',
+      'Locked Platform Retention (bps)',
+      'Sale Value (INR)',
+      'Sale Value (Paise)',
+      'Booking Amount (INR)',
+      'Booking Amount (Paise)',
+      'Gross Commission (INR)',
+      'Gross Commission (Paise)',
+      'Platform Share (INR)',
+      'Platform Share (Paise)',
+      'Partner Gross Share (INR)',
+      'Partner Gross Share (Paise)',
+      'Created At',
+      'Verified At',
+      'Cancelled At',
+      'Cancellation Reason',
+    ];
+    const csvRows = rows.map((row) => [
+      row.id,
+      row.bookingCode,
+      row.leadCode,
+      row.bookingDate,
+      row.status,
+      row.unitIdentifier,
+      row.projectTitle,
+      row.builderBrandName,
+      row.builderLegalName,
+      row.partnerUserId,
+      row.partnerFullName,
+      row.partnerEmail,
+      row.agencyId,
+      row.agencyLegalName,
+      row.agencyGstin,
+      row.lockedCommissionRoute,
+      row.lockedPartnerTier,
+      row.lockedBuilderCommissionBps,
+      row.lockedPlatformRetentionBps,
+      inr(row.saleValuePaise),
+      row.saleValuePaise.toString(),
+      inr(row.bookingAmountPaise),
+      paise(row.bookingAmountPaise),
+      inr(row.lockedGrossCommissionPaise),
+      paise(row.lockedGrossCommissionPaise),
+      inr(row.lockedPlatformSharePaise),
+      paise(row.lockedPlatformSharePaise),
+      inr(row.lockedPartnerGrossSharePaise),
+      paise(row.lockedPartnerGrossSharePaise),
+      row.createdAt.toISOString(),
+      row.verifiedAt?.toISOString() ?? '',
+      row.cancelledAt?.toISOString() ?? '',
+      row.cancellationReason,
+    ]);
+    const csv = serializeCsv(headers, csvRows);
+    const filename = csvRangeFilename(
+      'propnexa-agency-booking-transactions',
+      range.from,
+      range.to,
+    );
+    await this.audit.log({
+      actorUserId: admin.userId,
+      actorRole: admin.role,
+      action: 'ADMIN_BOOKING_TRANSACTIONS_EXPORTED',
+      entityType: 'booking_export',
+      entityId: `agency-bookings:${range.from}:${range.to}`,
+      afterJson: {
+        exportType: 'ADMIN_AGENCY_PARTNER_BOOKING_TRANSACTIONS',
+        actorUserId: admin.userId,
+        actorRole: admin.role,
+        filter: { from: range.from, to: range.to },
+        rowCount: rows.length,
+        requestId: meta.requestId,
+      },
+      requestId: meta.requestId,
+      ipAddress: meta.ipAddress,
+    });
+    return { csv, filename, rowCount: rows.length };
   }
 
   async verifyBooking(

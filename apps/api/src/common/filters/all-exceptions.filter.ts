@@ -192,6 +192,8 @@ function mapException(exception: unknown): ErrorBody {
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
+  constructor(private readonly errorWebhookUrl?: string) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const req = ctx.getRequest<Request & { requestId?: string }>();
@@ -200,10 +202,40 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const mapped = mapException(exception);
 
     if (mapped.status >= 500 && !(exception instanceof AppError)) {
+      const path = (req.originalUrl ?? req.url ?? '').split('?')[0];
       this.logger.error(
-        `Unhandled error [${requestId}]`,
+        JSON.stringify({
+          event: 'unhandled_exception',
+          requestId,
+          method: req.method,
+          path,
+          statusCode: mapped.status,
+          code: mapped.code,
+          errorName: exception instanceof Error ? exception.name : 'UnknownError',
+        }),
         exception instanceof Error ? exception.stack : String(exception),
       );
+
+      if (this.errorWebhookUrl) {
+        void fetch(this.errorWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            service: 'propnexa-api',
+            event: 'unhandled_exception',
+            requestId,
+            method: req.method,
+            path,
+            statusCode: mapped.status,
+            code: mapped.code,
+            message: exception instanceof Error ? exception.message : String(exception),
+            timestamp: new Date().toISOString(),
+          }),
+          signal: AbortSignal.timeout(3000),
+        }).catch((err) => {
+          this.logger.warn(`Error webhook delivery failed: ${String(err)}`);
+        });
+      }
     }
 
     if (res.headersSent) return;

@@ -14,10 +14,12 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import {
   createInquirySchema,
+  GRIEVANCE_CATEGORIES,
   INQUIRY_STATUSES,
   INQUIRY_TYPES,
   updateInquirySchema,
   type CreateInquiryInput,
+  type GrievanceCategory,
   type InquiryStatus,
   type InquiryType,
   type UpdateInquiryInput,
@@ -39,6 +41,10 @@ const inquiryListQuerySchema = z.strictObject({
   inquiryType: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : value),
     z.enum(INQUIRY_TYPES).optional(),
+  ),
+  grievanceCategory: z.preprocess(
+    (value) => (value === '' || value === undefined ? undefined : value),
+    z.enum(GRIEVANCE_CATEGORIES).optional(),
   ),
   page: z.preprocess(
     (value) => (value === '' || value === undefined ? undefined : value),
@@ -79,6 +85,7 @@ export class AdminInquiriesController {
     query: {
       status?: InquiryStatus;
       inquiryType?: InquiryType;
+      grievanceCategory?: GrievanceCategory;
       page?: number;
       limit?: number;
     },

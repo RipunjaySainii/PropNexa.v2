@@ -42,7 +42,7 @@ export function configureApp(app: INestApplication): void {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
     exposedHeaders: ['X-Request-Id'],
   });
-  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalFilters(new AllExceptionsFilter(config.env.ERROR_WEBHOOK_URL));
 
   if (!config.isProduction) {
     const swaggerConfig = new DocumentBuilder()

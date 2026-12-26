@@ -112,6 +112,7 @@ export interface PartnerProject {
   reraValidUntil: string | null;
   isReraExempt: boolean;
   inventoryUpdatedAt: string | null;
+  isSaved?: boolean;
   commissionMandates: PartnerMandateProjection[];
 }
 
@@ -152,6 +153,25 @@ export interface BuilderDashboardResponse {
     slaDueAt: string;
     overdue: boolean;
     minutesRemaining: number;
+  }>;
+  projectAnalytics?: Array<{
+    projectId: string;
+    projectTitle: string;
+    projectSlug: string;
+    approvalStatus: string;
+    totalLeads: number;
+    acceptedLeads: number;
+    bookedLeads: number;
+    rejectedOrExpiredLeads: number;
+    conversionRateBps: number;
+  }>;
+  partnerPerformance?: Array<{
+    partnerUserId: string;
+    partnerName: string;
+    totalLeads: number;
+    acceptedLeads: number;
+    bookedLeads: number;
+    conversionRateBps: number;
   }>;
 }
 

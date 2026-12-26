@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
+import { z } from 'zod';
 import {
   documentRegisterSchema,
   type DocumentRegisterInput,
@@ -23,9 +24,25 @@ import type { AuthenticatedRequest } from '../../common/types/authenticated-requ
 import { FilesService, type UploadedFileLike } from './files.service';
 import { MAX_UPLOAD_BYTES } from './file-validation';
 
+const presignUploadSchema = z.object({
+  filename: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(120),
+  sizeBytes: z.number().int().positive(),
+});
+
 @Controller('files')
 export class FilesController {
   constructor(private readonly filesService: FilesService) {}
+
+  @Post('presign-upload')
+  @HttpCode(200)
+  presignUpload(
+    @Req() req: AuthenticatedRequest,
+    @Body(new ZodValidationPipe(presignUploadSchema))
+    body: z.infer<typeof presignUploadSchema>,
+  ) {
+    return this.filesService.presignUpload(req.user!, body);
+  }
 
   @Post('upload')
   @HttpCode(201)

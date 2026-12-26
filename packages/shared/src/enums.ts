@@ -116,6 +116,44 @@ export const VERIFICATION_STATUSES = [
   'SUSPENDED',
 ] as const;
 
+export const INQUIRY_STATUSES = ['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED'] as const;
+export type InquiryStatus = (typeof INQUIRY_STATUSES)[number];
+
+export const GRIEVANCE_CATEGORIES = [
+  'DATA_PRIVACY',
+  'CONSENT_WITHDRAWAL',
+  'COMMISSION',
+  'BOOKING',
+  'RERA_DISCLOSURE',
+  'OTHER',
+] as const;
+export type GrievanceCategory = (typeof GRIEVANCE_CATEGORIES)[number];
+
+export const DATA_RIGHTS_REQUEST_TYPES = [
+  'ERASURE',
+  'CORRECTION',
+  'CONSENT_WITHDRAWAL',
+] as const;
+export type DataRightsRequestType = (typeof DATA_RIGHTS_REQUEST_TYPES)[number];
+
+export const DATA_RIGHTS_REQUEST_STATUSES = [
+  'PENDING',
+  'IN_REVIEW',
+  'COMPLETED',
+  'REJECTED',
+] as const;
+export type DataRightsRequestStatus = (typeof DATA_RIGHTS_REQUEST_STATUSES)[number];
+
+export const DATA_RIGHTS_REQUEST_TRANSITIONS: Record<
+  DataRightsRequestStatus,
+  readonly DataRightsRequestStatus[]
+> = {
+  PENDING: ['IN_REVIEW', 'REJECTED'],
+  IN_REVIEW: ['COMPLETED', 'REJECTED'],
+  COMPLETED: [],
+  REJECTED: [],
+};
+
 export function isPartnerRole(role: string): role is (typeof PARTNER_ROLES)[number] {
   return (PARTNER_ROLES as readonly string[]).includes(role);
 }

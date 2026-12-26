@@ -33,6 +33,7 @@ const FOOTER_COLUMNS: Array<{
       { href: '/legal/terms', label: 'Terms of use' },
       { href: '/legal/privacy', label: 'Privacy policy' },
       { href: '/legal/commission-policy', label: 'Commission policy' },
+      { href: '/legal/rera-disclosure', label: 'RERA disclosure' },
       { href: '/legal/grievance', label: 'Grievance redressal' },
     ],
   },

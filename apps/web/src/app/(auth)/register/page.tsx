@@ -13,6 +13,7 @@ import type {
   SendOtpResponse,
 } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
+import { PrivacyPurposeNotice } from '@/components/privacy-purpose-notice';
 import { useAuth } from '@/components/auth-provider';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -274,6 +275,10 @@ export default function RegisterPage() {
                   }
                   className="text-center font-mono text-lg tracking-[0.4em] tabular-nums"
                 />
+                <PrivacyPurposeNotice
+                  purpose="This one-time code verifies your phone number and completes partner account activation."
+                  className="mt-1"
+                />
               </div>
 
               <Button
@@ -399,6 +404,7 @@ export default function RegisterPage() {
                       setForm((prev) => ({ ...prev, phone: event.target.value }))
                     }
                   />
+                  <PrivacyPurposeNotice purpose="We use your phone number to create and verify your partner account and to secure sign-in and OTP delivery." />
                 </div>
 
                 <div className="flex flex-col gap-1.5">

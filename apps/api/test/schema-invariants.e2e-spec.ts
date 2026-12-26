@@ -15,7 +15,10 @@ const EXPECTED_TRIGGERS = [
   'trg_protect_booking_tier_lock',
   'trg_immutable_commission_ledger',
   'trg_immutable_audit_logs',
+  'trg_no_delete_data_rights_requests',
 ];
+
+const PROBE_DATA_RIGHTS_REQUEST_ID = '90000000-0000-4000-8000-000000000001';
 
 const MUTATION_CASES: Array<{ trigger: string; label: string; sql: string; values: unknown[] }> = [
   {
@@ -72,26 +75,39 @@ const MUTATION_CASES: Array<{ trigger: string; label: string; sql: string; value
     sql: "DELETE FROM audit_logs WHERE action = 'SEED_COMPLETED'",
     values: [],
   },
+  {
+    trigger: 'trg_no_delete_data_rights_requests',
+    label: 'DELETE data_rights_requests',
+    sql: 'DELETE FROM data_rights_requests WHERE id = $1',
+    values: [PROBE_DATA_RIGHTS_REQUEST_ID],
+  },
 ];
 
 describe('Database schema and seed invariants (e2e)', () => {
   let pool: Pool;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    await pool.query(
+      `INSERT INTO data_rights_requests
+         (id, requester_user_id, requester_role, request_type, notes)
+       VALUES ($1, $2, 'PROPERTY_CONSULTANT', 'ERASURE', 'Probe row for immutable delete invariant.')
+       ON CONFLICT (id) DO NOTHING`,
+      [PROBE_DATA_RIGHTS_REQUEST_ID, SEEDED.partnerA.id],
+    );
   });
 
   afterAll(async () => {
     await pool.end();
   });
 
-  it('creates all 31 base tables, the summary view, the partial unique index and all 9 protection triggers', async () => {
+  it('creates all 34 base tables, the summary view, the partial unique index and all 10 protection triggers', async () => {
     const tableCount = await pool.query<{ count: number }>(
       `SELECT count(*)::int AS count
        FROM information_schema.tables
        WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
     );
-    expect(tableCount.rows[0].count).toBe(31);
+    expect(tableCount.rows[0].count).toBe(34);
 
     const views = await pool.query<{ table_name: string }>(
       `SELECT table_name FROM information_schema.views WHERE table_schema = 'public'`,
@@ -150,8 +166,8 @@ describe('Database schema and seed invariants (e2e)', () => {
     const drizzleTables = Object.values(schema)
       .filter((value) => is(value, PgTable))
       .map((value) => value as PgTable);
-    expect(drizzleTables).toHaveLength(31);
-    expect(dbColumns.size).toBe(31);
+    expect(drizzleTables).toHaveLength(34);
+    expect(dbColumns.size).toBe(34);
     for (const table of drizzleTables) {
       const config = getTableConfig(table);
       const dbTableColumns = dbColumns.get(config.name);
@@ -180,8 +196,8 @@ describe('Database schema and seed invariants (e2e)', () => {
         drizzleEnums.push(value as { enumName: string; enumValues: readonly string[] });
       }
     }
-    expect(drizzleEnums).toHaveLength(27);
-    expect(dbEnums.size).toBe(27);
+    expect(drizzleEnums).toHaveLength(30);
+    expect(dbEnums.size).toBe(30);
     for (const enumDef of drizzleEnums) {
       expect(dbEnums.get(enumDef.enumName), `missing enum ${enumDef.enumName}`).toEqual([
         ...enumDef.enumValues,

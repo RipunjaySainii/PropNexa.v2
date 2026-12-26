@@ -210,6 +210,28 @@ CREATE TYPE inquiry_status AS ENUM (
   'CLOSED'
 );
 
+CREATE TYPE grievance_category AS ENUM (
+  'DATA_PRIVACY',
+  'CONSENT_WITHDRAWAL',
+  'COMMISSION',
+  'BOOKING',
+  'RERA_DISCLOSURE',
+  'OTHER'
+);
+
+CREATE TYPE data_rights_request_type AS ENUM (
+  'ERASURE',
+  'CORRECTION',
+  'CONSENT_WITHDRAWAL'
+);
+
+CREATE TYPE data_rights_request_status AS ENUM (
+  'PENDING',
+  'IN_REVIEW',
+  'COMPLETED',
+  'REJECTED'
+);
+
 CREATE TYPE ticket_status AS ENUM (
   'OPEN',
   'IN_PROGRESS',
@@ -583,6 +605,16 @@ CREATE TABLE project_media (
 
 CREATE INDEX idx_project_media_project ON project_media(project_id, sort_order);
 
+CREATE TABLE partner_saved_projects (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  partner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  project_id      UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_partner_saved_project UNIQUE (partner_user_id, project_id)
+);
+
+CREATE INDEX idx_partner_saved_projects_user ON partner_saved_projects(partner_user_id, created_at DESC);
+
 CREATE TABLE partner_tiers_config (
   id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tier_code                 partner_tier_code NOT NULL,
@@ -670,6 +702,7 @@ CREATE SEQUENCE seq_lead_code START 1001;
 CREATE SEQUENCE seq_booking_code START 1001;
 CREATE SEQUENCE seq_dispute_code START 1001;
 CREATE SEQUENCE seq_ticket_code START 1001;
+CREATE SEQUENCE seq_grievance_code START 1001;
 
 CREATE TABLE leads (
   id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1017,12 +1050,69 @@ CREATE TABLE partnership_inquiries (
   message             TEXT,
   status              inquiry_status NOT NULL DEFAULT 'NEW',
   assigned_to_user_id UUID REFERENCES users(id),
+  grievance_category  grievance_category,
+  grievance_ticket_code VARCHAR(32),
+  grievance_sla_due_at TIMESTAMPTZ,
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_inquiry_grievance_fields CHECK (
+    (grievance_category IS NULL AND grievance_ticket_code IS NULL AND grievance_sla_due_at IS NULL)
+    OR (grievance_category IS NOT NULL AND grievance_ticket_code IS NOT NULL AND grievance_sla_due_at IS NOT NULL)
+  )
 );
+
+CREATE UNIQUE INDEX uq_inquiry_grievance_ticket_code
+  ON partnership_inquiries(grievance_ticket_code)
+  WHERE grievance_ticket_code IS NOT NULL;
+CREATE INDEX idx_inquiries_grievance_category
+  ON partnership_inquiries(grievance_category, created_at DESC)
+  WHERE grievance_category IS NOT NULL;
 
 CREATE TRIGGER trg_inquiries_updated_at
   BEFORE UPDATE ON partnership_inquiries FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+-- Data-rights request workflow. Requests are tracked, never hard-deleted; erasure is
+-- handled operationally without deleting GST ledger entries, commission rows or audit logs.
+CREATE TABLE data_rights_requests (
+  id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_user_id   UUID NOT NULL REFERENCES users(id),
+  requester_role      user_role NOT NULL,
+  lead_id             UUID REFERENCES leads(id),
+  request_type        data_rights_request_type NOT NULL,
+  status              data_rights_request_status NOT NULL DEFAULT 'PENDING',
+  notes               TEXT NOT NULL,
+  resolution_notes    TEXT,
+  reviewed_by_user_id UUID REFERENCES users(id),
+  reviewed_at         TIMESTAMPTZ,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT chk_data_rights_request_notes CHECK (length(btrim(notes)) >= 3),
+  CONSTRAINT chk_data_rights_request_resolution_notes CHECK (
+    resolution_notes IS NULL OR length(btrim(resolution_notes)) >= 3
+  ),
+  CONSTRAINT chk_data_rights_request_tracking CHECK (
+    (status = 'PENDING' AND reviewed_by_user_id IS NULL AND reviewed_at IS NULL AND resolution_notes IS NULL)
+    OR (status = 'IN_REVIEW' AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL)
+    OR (status = 'COMPLETED' AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL)
+    OR (status = 'REJECTED' AND reviewed_by_user_id IS NOT NULL AND reviewed_at IS NOT NULL
+        AND resolution_notes IS NOT NULL AND length(btrim(resolution_notes)) >= 3)
+  )
+);
+
+CREATE INDEX idx_data_rights_requests_requester
+  ON data_rights_requests(requester_user_id, created_at DESC);
+CREATE INDEX idx_data_rights_requests_status
+  ON data_rights_requests(status, created_at ASC);
+CREATE INDEX idx_data_rights_requests_type
+  ON data_rights_requests(request_type, created_at DESC);
+
+CREATE TRIGGER trg_data_rights_requests_updated_at
+  BEFORE UPDATE ON data_rights_requests
+  FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_no_delete_data_rights_requests
+  BEFORE DELETE ON data_rights_requests
+  FOR EACH ROW EXECUTE FUNCTION fn_reject_mutation();
 
 CREATE TABLE support_tickets (
   id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1078,6 +1168,16 @@ CREATE INDEX idx_audit_actor ON audit_logs(actor_user_id, created_at DESC);
 CREATE TRIGGER trg_immutable_audit_logs
   BEFORE UPDATE OR DELETE ON audit_logs
   FOR EACH ROW EXECUTE FUNCTION fn_reject_mutation();
+
+CREATE TABLE rate_limit_buckets (
+  bucket_key    TEXT PRIMARY KEY,
+  hit_count     INTEGER NOT NULL DEFAULT 1,
+  expires_at    TIMESTAMPTZ NOT NULL,
+  blocked_until TIMESTAMPTZ,
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_rate_limit_buckets_expires ON rate_limit_buckets(expires_at);
 
 -- =============================================================================
 -- 8. BASELINE REFERENCE DATA (Safe, idempotent inserts)

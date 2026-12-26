@@ -37,6 +37,7 @@ import type {
   TicketListResponse,
 } from '@/lib/lead-types';
 import { usePortalData } from '@/lib/use-portal-data';
+import { PartnerDataRightsPanel } from './data-rights-panel';
 
 const TICKET_CATEGORIES = [
   { value: 'LEADS', label: 'Leads & protection' },
@@ -570,6 +571,15 @@ export function PartnerSupportClient() {
           </Card>
         </div>
       </section>
+
+      <PartnerDataRightsPanel
+        leads={ownLeads.map((lead) => ({
+          id: lead.id,
+          leadCode: lead.leadCode,
+          buyerFullName: lead.buyerFullName,
+        }))}
+        leadsLoading={leadsState.loading}
+      />
     </div>
   );
 }

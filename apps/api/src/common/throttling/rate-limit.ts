@@ -36,3 +36,10 @@ export const consentOtpRateLimit: { default: ThrottleOptions } = {
     ttl: () => loadEnv().RATE_LIMIT_CONSENT_OTP_TTL_SECONDS * 1000,
   },
 };
+
+export const exportRateLimit: { default: ThrottleOptions } = {
+  default: {
+    limit: () => loadEnv().RATE_LIMIT_EXPORT_LIMIT,
+    ttl: () => loadEnv().RATE_LIMIT_EXPORT_TTL_SECONDS * 1000,
+  },
+};

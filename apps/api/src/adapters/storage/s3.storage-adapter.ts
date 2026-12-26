@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -7,7 +8,13 @@ import {
 } from '@aws-sdk/client-s3';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { assertSafeStorageKey } from './storage-key';
-import type { PutObjectInput, PutObjectResult, StorageAdapter } from './storage.adapter';
+import type {
+  PresignedUrlResult,
+  PresignUploadInput,
+  PutObjectInput,
+  PutObjectResult,
+  StorageAdapter,
+} from './storage.adapter';
 
 export interface S3StorageAdapterOptions {
   region: string;
@@ -60,12 +67,18 @@ async function bodyToBuffer(body: unknown): Promise<Buffer> {
 export class S3StorageAdapter implements StorageAdapter, OnApplicationShutdown {
   private readonly client: S3Client;
   private readonly bucket: string;
+  private readonly region: string;
+  private readonly endpoint?: string;
+  private readonly forcePathStyle: boolean;
 
   constructor(options: S3StorageAdapterOptions, client?: S3Client) {
     if (!options.region || !options.bucket) {
       throw new Error('S3 storage requires S3_REGION and S3_BUCKET');
     }
     this.bucket = options.bucket;
+    this.region = options.region;
+    this.endpoint = options.endpoint;
+    this.forcePathStyle = Boolean(options.forcePathStyle);
     this.client =
       client ??
       new S3Client({
@@ -132,6 +145,113 @@ export class S3StorageAdapter implements StorageAdapter, OnApplicationShutdown {
         Key: safeKey,
       }),
     );
+  }
+
+  async getPresignedUploadUrl(input: PresignUploadInput): Promise<PresignedUrlResult> {
+    const safeKey = assertSafeStorageKey(input.key);
+    const expiresInSeconds = Math.min(Math.max(input.expiresInSeconds ?? 300, 60), 900);
+    const url = await this.presignUrl('PUT', safeKey, expiresInSeconds, input.contentType);
+    return { url, key: safeKey, expiresInSeconds };
+  }
+
+  async getPresignedDownloadUrl(
+    key: string,
+    expiresInSeconds = 300,
+  ): Promise<PresignedUrlResult> {
+    const safeKey = assertSafeStorageKey(key);
+    const ttl = Math.min(Math.max(expiresInSeconds, 60), 900);
+    const url = await this.presignUrl('GET', safeKey, ttl);
+    return { url, key: safeKey, expiresInSeconds: ttl };
+  }
+
+  private async presignUrl(
+    method: 'PUT' | 'GET',
+    safeKey: string,
+    expiresInSeconds: number,
+    contentType?: string,
+  ): Promise<string> {
+    const credentials = await this.client.config.credentials();
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = amzDate.slice(0, 8);
+    const scope = `${dateStamp}/${this.region}/s3/aws4_request`;
+
+    const baseUrl = this.endpoint
+      ? new URL(this.endpoint)
+      : new URL(`https://s3.${this.region}.amazonaws.com`);
+    const encodePath = (segment: string) =>
+      segment
+        .split('/')
+        .map((part) => encodeURIComponent(part))
+        .join('/');
+
+    let host = baseUrl.host;
+    let canonicalUri: string;
+    const basePath = baseUrl.pathname.replace(/\/+$/, '');
+    if (this.forcePathStyle || this.endpoint) {
+      canonicalUri = `${basePath}/${encodeURIComponent(this.bucket)}/${encodePath(safeKey)}`;
+    } else {
+      host = `${this.bucket}.${baseUrl.host}`;
+      canonicalUri = `/${encodePath(safeKey)}`;
+    }
+
+    const signedHeadersList = ['host'];
+    if (method === 'PUT' && contentType) {
+      signedHeadersList.unshift('content-type');
+    }
+    const signedHeaders = signedHeadersList.join(';');
+
+    const queryEntries: Array<[string, string]> = [
+      ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+      ['X-Amz-Credential', `${credentials.accessKeyId}/${scope}`],
+      ['X-Amz-Date', amzDate],
+      ['X-Amz-Expires', String(expiresInSeconds)],
+      ['X-Amz-SignedHeaders', signedHeaders],
+    ];
+    if (credentials.sessionToken) {
+      queryEntries.push(['X-Amz-Security-Token', credentials.sessionToken]);
+    }
+    queryEntries.sort(([a], [b]) => a.localeCompare(b));
+    const canonicalQuery = queryEntries
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+
+    const canonicalHeaders =
+      (method === 'PUT' && contentType ? `content-type:${contentType}\n` : '') +
+      `host:${host}\n`;
+
+    const canonicalRequest = [
+      method,
+      canonicalUri,
+      canonicalQuery,
+      canonicalHeaders,
+      signedHeaders,
+      'UNSIGNED-PAYLOAD',
+    ].join('\n');
+
+    const hashedRequest = crypto
+      .createHash('sha256')
+      .update(canonicalRequest)
+      .digest('hex');
+    const stringToSign = [
+      'AWS4-HMAC-SHA256',
+      amzDate,
+      scope,
+      hashedRequest,
+    ].join('\n');
+
+    const hmac = (key: Buffer | string, data: string) =>
+      crypto.createHmac('sha256', key).update(data).digest();
+    const kDate = hmac(`AWS4${credentials.secretAccessKey}`, dateStamp);
+    const kRegion = hmac(kDate, this.region);
+    const kService = hmac(kRegion, 's3');
+    const kSigning = hmac(kService, 'aws4_request');
+    const signature = crypto
+      .createHmac('sha256', kSigning)
+      .update(stringToSign)
+      .digest('hex');
+
+    return `${baseUrl.protocol}//${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
   }
 
   onApplicationShutdown(): void {

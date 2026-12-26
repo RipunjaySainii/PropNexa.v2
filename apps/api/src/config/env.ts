@@ -113,6 +113,11 @@ const envSchema = z
     RATE_LIMIT_INQUIRY_TTL_SECONDS: z.coerce.number().int().positive().default(600),
     RATE_LIMIT_CONSENT_OTP_LIMIT: z.coerce.number().int().positive().default(10),
     RATE_LIMIT_CONSENT_OTP_TTL_SECONDS: z.coerce.number().int().positive().default(600),
+    RATE_LIMIT_EXPORT_LIMIT: z.coerce.number().int().positive().default(30),
+    RATE_LIMIT_EXPORT_TTL_SECONDS: z.coerce.number().int().positive().default(60),
+    LEAD_EXPIRY_INTERVAL_MS: z.coerce.number().int().min(0).default(300000),
+    STRUCTURED_LOGS: booleanFlag,
+    ERROR_WEBHOOK_URL: z.string().url().optional(),
   })
   .superRefine((value, ctx) => {
     const origins = parseCorsOrigins(value.CORS_ORIGIN);

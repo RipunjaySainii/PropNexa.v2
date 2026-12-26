@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { Lock, MapPin, ShieldCheck } from 'lucide-react';
+import { Bookmark, Lock, MapPin, ShieldCheck } from 'lucide-react';
 import { PortalEmptyState, PortalErrorState, PortalLoadingState } from '@/components/portal-states';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -14,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { ApiError } from '@/lib/api-client';
+import { ApiError, apiRequest } from '@/lib/api-client';
 import {
   formatBps,
   formatDate,
@@ -69,6 +70,7 @@ interface PartnerProject {
   reraValidUntil: string | null;
   isReraExempt: boolean;
   inventoryUpdatedAt: string | null;
+  isSaved?: boolean;
   commissionMandates: PartnerMandateProjection[];
 }
 
@@ -84,6 +86,24 @@ interface PartnerProjectsResponse {
 export function PartnerProjectsClient() {
   const { data, error, loading, reload } =
     usePortalData<PartnerProjectsResponse>('/partner/projects');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
+
+  async function handleToggleSave(project: PartnerProject) {
+    setSaveError(null);
+    setSavingId(project.id);
+    try {
+      await apiRequest(`/partner/projects/${project.id}/save`, {
+        method: project.isSaved ? 'DELETE' : 'POST',
+      });
+      await reload();
+    } catch (err) {
+      setSaveError(err);
+    } finally {
+      setSavingId(null);
+    }
+  }
 
   if (loading && !data) {
     return <PortalLoadingState message="Loading live projects and mandate terms…" />;
@@ -127,6 +147,11 @@ export function PartnerProjectsClient() {
     );
   }
 
+  const savedCount = data.data.filter((project) => project.isSaved).length;
+  const visibleProjects = savedOnly
+    ? data.data.filter((project) => project.isSaved)
+    : data.data;
+
   return (
     <div className="space-y-6">
       <Card className="border-emerald/25">
@@ -158,18 +183,55 @@ export function PartnerProjectsClient() {
         </CardContent>
       </Card>
 
-      {data.data.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-lg border border-border bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setSavedOnly(false)}
+            className={
+              !savedOnly
+                ? 'rounded-md bg-navy px-3 py-1.5 text-xs font-medium text-white'
+                : 'rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-navy'
+            }
+          >
+            All Live Projects ({data.data.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSavedOnly(true)}
+            className={
+              savedOnly
+                ? 'rounded-md bg-navy px-3 py-1.5 text-xs font-medium text-white'
+                : 'rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-navy'
+            }
+          >
+            Saved Projects ({savedCount})
+          </button>
+        </div>
+      </div>
+
+      {saveError ? (
+        <Alert variant="error">
+          {saveError instanceof Error ? saveError.message : 'Unable to update saved project.'}
+        </Alert>
+      ) : null}
+
+      {visibleProjects.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center">
-            <p className="text-sm font-medium text-navy">No live projects are available yet.</p>
+            <p className="text-sm font-medium text-navy">
+              {savedOnly ? 'No saved projects yet.' : 'No live projects are available yet.'}
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Approved projects will appear here with their active commission mandates.
+              {savedOnly
+                ? 'Bookmark projects from the live catalogue to keep your active selling shortlist here.'
+                : 'Approved projects will appear here with their active commission mandates.'}
             </p>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-5">
-          {data.data.map((project) => (
+          {visibleProjects.map((project) => (
             <Card key={project.id}>
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -177,6 +239,16 @@ export function PartnerProjectsClient() {
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="text-xl">{project.title}</CardTitle>
                       <Badge variant="outline">{project.category}</Badge>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={project.isSaved ? 'accent' : 'outline'}
+                        disabled={savingId === project.id}
+                        onClick={() => void handleToggleSave(project)}
+                      >
+                        <Bookmark className="h-3.5 w-3.5" />
+                        {project.isSaved ? 'Saved' : 'Save'}
+                      </Button>
                     </div>
                     <p className="mt-1.5 text-sm text-muted-foreground">
                       {project.builderBrandName} ·{' '}

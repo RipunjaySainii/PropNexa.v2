@@ -4,6 +4,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
 import { AppConfigService } from './config/app-config.service';
+import { PostgresThrottlerStorage } from './common/throttling/postgres-throttler.storage';
+import { ThrottlingModule } from './common/throttling/throttling.module';
 import { DbModule } from './db/db.module';
 import { StorageModule } from './adapters/storage/storage.module';
 import { OtpModule } from './adapters/otp/otp.module';
@@ -17,6 +19,7 @@ import { PartnersModule } from './modules/partners/partners.module';
 import { BuildersModule } from './modules/builders/builders.module';
 import { MandatesModule } from './modules/mandates/mandates.module';
 import { InquiriesModule } from './modules/inquiries/inquiries.module';
+import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
@@ -33,9 +36,10 @@ import { MfaGuard } from './common/guards/mfa.guard';
     AppConfigModule,
     JwtModule.register({}),
     ThrottlerModule.forRootAsync({
-      imports: [AppConfigModule],
-      inject: [AppConfigService],
-      useFactory: (config: AppConfigService) => ({
+      imports: [AppConfigModule, ThrottlingModule],
+      inject: [AppConfigService, PostgresThrottlerStorage],
+      useFactory: (config: AppConfigService, storage: PostgresThrottlerStorage) => ({
+        storage,
         throttlers: [
           {
             name: 'default',
@@ -46,6 +50,7 @@ import { MfaGuard } from './common/guards/mfa.guard';
       }),
     }),
     DbModule,
+    ThrottlingModule,
     StorageModule,
     OtpModule,
     AuditModule,
@@ -58,6 +63,7 @@ import { MfaGuard } from './common/guards/mfa.guard';
     BuildersModule,
     MandatesModule,
     InquiriesModule,
+    PrivacyModule,
     NotificationsModule,
     LeadsModule,
     DisputesModule,

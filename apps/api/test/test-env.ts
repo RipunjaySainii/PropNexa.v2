@@ -15,6 +15,7 @@ const RATE_LIMIT_KEYS = [
   'RATE_LIMIT_AUTH_SENSITIVE_LIMIT',
   'RATE_LIMIT_INQUIRY_LIMIT',
   'RATE_LIMIT_CONSENT_OTP_LIMIT',
+  'RATE_LIMIT_EXPORT_LIMIT',
 ] as const;
 
 /**
@@ -66,6 +67,7 @@ export function configureTestEnv(): string {
   process.env.RATE_LIMIT_INQUIRY_LIMIT = explicitRateLimits.RATE_LIMIT_INQUIRY_LIMIT ?? '10000';
   process.env.RATE_LIMIT_CONSENT_OTP_LIMIT =
     explicitRateLimits.RATE_LIMIT_CONSENT_OTP_LIMIT ?? '10000';
+  process.env.RATE_LIMIT_EXPORT_LIMIT = explicitRateLimits.RATE_LIMIT_EXPORT_LIMIT ?? '10000';
   resetEnvCacheForTests();
   return testUrl;
 }

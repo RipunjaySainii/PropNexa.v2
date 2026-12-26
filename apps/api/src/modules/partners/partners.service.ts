@@ -21,6 +21,7 @@ import {
   leads,
   partnerCommissionSummaryView,
   partnerProfiles,
+  partnerSavedProjects,
   partnerTiersConfig,
   projects,
   propertyCategories,
@@ -491,9 +492,24 @@ export class PartnersService {
       )
       .orderBy(asc(commissionMandates.route), desc(commissionMandates.versionNumber));
 
+    const savedRows = await this.db
+      .select({ projectId: partnerSavedProjects.projectId })
+      .from(partnerSavedProjects)
+      .where(
+        and(
+          eq(partnerSavedProjects.partnerUserId, userId),
+          inArray(
+            partnerSavedProjects.projectId,
+            rows.map((row) => row.id),
+          ),
+        ),
+      );
+    const savedSet = new Set(savedRows.map((row) => row.projectId));
+
     return {
       data: rows.map((row) => ({
         ...this.toProjectDto(row),
+        isSaved: savedSet.has(row.id),
         commissionMandates: mandates
           .filter((mandate) => mandate.projectId === row.id)
           .map((mandate) => this.toMandateProjection(mandate, row.priceMinPaise, row.priceMaxPaise, tier)),
@@ -552,13 +568,57 @@ export class PartnersService {
       )
       .orderBy(asc(commissionMandates.route));
 
+    const [savedRow] = await this.db
+      .select({ id: partnerSavedProjects.id })
+      .from(partnerSavedProjects)
+      .where(
+        and(
+          eq(partnerSavedProjects.partnerUserId, userId),
+          eq(partnerSavedProjects.projectId, row.id),
+        ),
+      )
+      .limit(1);
+
     return {
       ...this.toProjectDto(row),
+      isSaved: Boolean(savedRow),
       commissionMandates: mandates.map((mandate) =>
         this.toMandateProjection(mandate, row.priceMinPaise, row.priceMaxPaise, tier),
       ),
       partnerTier: tier,
     };
+  }
+
+  async saveProject(userId: string, projectId: string) {
+    await this.requireApprovedPartner(userId);
+    const [liveProject] = await this.db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.approvalStatus, 'LIVE')))
+      .limit(1);
+    if (!liveProject) throw new AppError('NOT_FOUND', 'Live project not found.');
+
+    await this.db
+      .insert(partnerSavedProjects)
+      .values({ partnerUserId: userId, projectId })
+      .onConflictDoNothing({
+        target: [partnerSavedProjects.partnerUserId, partnerSavedProjects.projectId],
+      });
+
+    return { projectId, saved: true };
+  }
+
+  async unsaveProject(userId: string, projectId: string) {
+    await this.requireApprovedPartner(userId);
+    await this.db
+      .delete(partnerSavedProjects)
+      .where(
+        and(
+          eq(partnerSavedProjects.partnerUserId, userId),
+          eq(partnerSavedProjects.projectId, projectId),
+        ),
+      );
+    return { projectId, saved: false };
   }
 
   private toProjectDto(row: {

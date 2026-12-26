@@ -1,19 +1,24 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
 import {
   ADMIN_ROLES,
   adminBookingListQuerySchema,
   bookingPaymentProofListQuerySchema,
   cancelBookingSchema,
+  contentDispositionAttachment,
+  csvExportQuerySchema,
   rejectPaymentProofSchema,
   type AdminBookingListQueryInput,
   type BookingPaymentProofListQueryInput,
   type CancelBookingInput,
+  type CsvExportQueryInput,
   type RejectPaymentProofInput,
 } from '@propnexa/shared';
 import { RequireMfa } from '../../common/decorators/require-mfa.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { getRequestAuditMeta } from '../../common/http-request-meta';
+import { exportRateLimit } from '../../common/throttling/rate-limit';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import type { AuthenticatedRequest } from '../../common/types/authenticated-request';
 import { BookingsService } from './bookings.service';
@@ -34,6 +39,25 @@ export class AdminBookingsController {
     query: AdminBookingListQueryInput,
   ) {
     return this.bookingsService.listAdminBookings(query);
+  }
+
+  @Get('export.csv')
+  @UseGuards(ThrottlerGuard)
+  @Throttle(exportRateLimit)
+  async exportBookingTransactionsCsv(
+    @Req() req: AuthenticatedRequest,
+    @Query(new ZodValidationPipe(csvExportQuerySchema)) query: CsvExportQueryInput,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const exported = await this.bookingsService.exportAdminBookingTransactionsCsv(
+      req.user!,
+      query,
+      getRequestAuditMeta(req),
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', contentDispositionAttachment(exported.filename));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return exported.csv;
   }
 
   @Post(':id/verify')

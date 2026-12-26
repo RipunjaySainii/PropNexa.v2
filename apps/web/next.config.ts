@@ -47,9 +47,19 @@ try {
   );
 }
 
+const legalDraftBanner = (process.env.NEXT_PUBLIC_SHOW_LEGAL_DRAFT_BANNER ?? 'true')
+  .trim()
+  .toLowerCase();
+if (legalDraftBanner !== 'true' && legalDraftBanner !== 'false') {
+  throw new Error('NEXT_PUBLIC_SHOW_LEGAL_DRAFT_BANNER must be either "true" or "false".');
+}
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_SHOW_LEGAL_DRAFT_BANNER: legalDraftBanner,
+  },
 };
 
 export default nextConfig;

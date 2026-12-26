@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   PARTNER_ROLES,
   partnerKycSubmitSchema,
@@ -60,5 +60,16 @@ export class PartnersController {
   @Get('projects/:id')
   getProject(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
     return this.partnersService.getProjectById(req.user!.userId, id);
+  }
+
+  @Post('projects/:id/save')
+  @HttpCode(200)
+  saveProject(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.partnersService.saveProject(req.user!.userId, id);
+  }
+
+  @Delete('projects/:id/save')
+  unsaveProject(@Req() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.partnersService.unsaveProject(req.user!.userId, id);
   }
 }

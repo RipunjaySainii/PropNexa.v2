@@ -12,6 +12,7 @@ import {
 import { BOOKING_STATUSES, type BookingStatus } from '@propnexa/shared';
 import { ApiErrorAlert } from '@/components/api-error-alert';
 import { BookingSnapshot } from '@/components/booking-snapshot';
+import { CsvExportControls } from '@/components/csv-export-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +124,15 @@ export function AdminBookingsClient({
       </div>
 
       {successMessage ? <Alert variant="success">{successMessage}</Alert> : null}
+
+      <CsvExportControls
+        idPrefix="admin-bookings-export"
+        title="Export agency & partner booking transactions"
+        description="Booking transactions created in the selected date range with booking status, locked route and tier bps, agency GSTIN, and sale/booking/commission amounts in INR and paise."
+        endpoint="/admin/bookings/export.csv"
+        fallbackFilenamePrefix="propnexa-agency-booking-transactions"
+        buttonLabel="Download bookings CSV"
+      />
 
       <Card>
         <CardHeader className="pb-3">
